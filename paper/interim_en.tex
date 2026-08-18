@@ -441,14 +441,13 @@ the representation says}.
 \label{sec:res-what}
 
 \paragraph{First, what already works without training.}
-Because repeated runs solve different complexes and the outcome distribution is
-\emph{bimodal} --- 75 of 88 complexes sit below DockQ $0.1$ or above $0.8$ --- and because
-the backbone's own \texttt{protein\_iptm} separates the modes at AUC $0.996$, repeating
+The outcome distribution is \emph{bimodal} --- 75 of 88 complexes sit below DockQ $0.1$ or
+above $0.8$ --- and \texttt{protein\_iptm} separates the modes at AUC $0.996$, so repeating
 and selecting turns nondeterminism into gain: PPI $53/88\;(60.2\,\%)$ and MG
-$29/80\;(36.2\,\%)$, against a frozen template-free baseline of $44.3\,\%/30.0\,\%$. Two qualifications we state rather than omit: on PPI this \emph{ties} the best single run,
-the gain being that one cannot know in advance which run was good; and this configuration
-has templates enabled while the published AlphaFold3 numbers do not, so the columns are
-reported separately.
+$29/80\;(36.2\,\%)$ against a template-free baseline of $44.3\,\%/30.0\,\%$. Two
+qualifications: on PPI this \emph{ties} the best single run, the gain being that one cannot
+know in advance which run was good; and templates are enabled here while the published
+AlphaFold3 numbers do not have them, so the columns are reported separately.
 
 \paragraph{What remains missing is one chain's contact residues.}
 The two live pocket blocks \emph{share the ligand axis}: since the glue is one molecule,
@@ -555,14 +554,12 @@ how that was found.
 
 
 \paragraph{How far this generalises.}
-Repeating the arm construction on 50 complexes the backbone has never seen --- post-cutoff
-depositions, disjoint from the family above --- separates two claims that are easily
-conflated. \emph{What the constraint communicates} generalises: nine residues contacting
-nothing but lying $8$--$20$\,\AA{} from the true site score as well as the true contacts,
-while the same nine moved to a $25$--$40$\,\AA{} shell are dead in every seed.
-\emph{That supplying it repairs the structure} does not: ground-truth pockets on both
-chains reach only $5/50$ there, against $22/47$ on the benchmark failures.
-\S\ref{app:scope} reports that experiment and the explanations we ruled out.
+On 50 unseen post-cutoff complexes, two easily conflated claims separate. \emph{What the
+constraint communicates} generalises --- nine residues contacting nothing but lying
+$8$--$20$\,\AA{} from the true site score as well as the true contacts, while the same
+nine at $25$--$40$\,\AA{} are dead in every seed. \emph{That supplying it repairs the
+structure} does not: ground-truth pockets on both chains reach $5/50$ there against
+$22/47$ on the benchmark failures (\S\ref{app:scope}).
 
 
 \subsection{Enforcing the contact channel closes most of the residual failures}
@@ -686,12 +683,10 @@ The contrast is mechanistically forced. A pocket constraint is a \emph{one-sided
 positional} claim --- the ligand is near here --- and position admits a regional
 approximation; a contact constraint is a \emph{pairwise directional} claim --- these two
 residues touch --- and changing which residues they are changes the orientation being
-asserted. \textbf{Location can be communicated as a region; orientation cannot.} Note that
-we perturbed residue \emph{identity}, not the distance threshold, which was separately
-inert (\S\ref{sec:res-contact}); a supplier that names residues while constraining distance
-loosely --- cross-linking mass spectrometry, whose Lys--Lys restraints span
-$10$--$25$\,\AA{} --- is therefore untouched by this result and is in fact shaped to fit
-this channel.
+asserted. \textbf{Location can be communicated as a region; orientation cannot.} We perturbed residue \emph{identity}, not the distance threshold, which was separately
+inert (\S\ref{sec:res-contact}); a supplier naming residues while constraining distance
+loosely --- cross-linking mass spectrometry --- is therefore untouched by this result and
+is in fact shaped to fit this channel.
 
 The other two axes relax the requirement: \textbf{count saturates at ten pairs} ($87\%$ of
 the twenty-pair result, so the full interface need not be disclosed) and
@@ -707,34 +702,21 @@ nor the sampler's physics, but \textbf{information entering from outside the mod
 \subsection{Compound discrimination is a separate axis}
 \label{sec:res-triage}
 
-Everything so far concerns \emph{structural accuracy given the correct ligand}. The
-setting where such a pipeline would be used --- hit triage --- asks something else: with
-the protein pair fixed, which of many compounds forms the ternary complex. The decisive
-design point is that conditioning must not depend on the compound, since negatives have no
-ground-truth structure. We therefore derive it \textbf{once per protein pair}, from a
-\emph{different} deposited structure of that pair, and apply it identically to every
-compound --- which matches the real screening situation and directly tests the claim of
-\S\ref{sec:res-what} that the patch belongs to the protein pair rather than to the glue.
-The set is $16$ post-cutoff pairs: $30$ positives (other glues crystallised with the same
-pair) against $30$ cross-paired compounds, scored only by quantities that need no ground
-truth.
+Everything so far concerns \emph{structural accuracy given the correct ligand}; hit triage
+asks instead which of many compounds forms the ternary complex with a fixed protein pair.
+The decisive design point is that conditioning must not depend on the compound, since
+negatives have no ground-truth structure. We derive it \textbf{once per protein pair} from
+a \emph{different} deposited structure of that pair and apply it identically to every
+compound, which matches real screening and directly tests the claim of
+\S\ref{sec:res-what} that the patch belongs to the pair rather than the glue. The set is
+$16$ post-cutoff pairs: $30$ positives against $30$ cross-paired compounds, scored only by
+quantities needing no ground truth.
 
-\begin{table}[t]\centering\small
-\fitcol{%
-\begin{tabular}{lcc}
-\toprule
-score & unconstrained & conditioned\\
-\midrule
-\textbf{\texttt{ligand\_iptm}} & $\mathbf{0.646}$ $[0.529,0.753]$ & $0.699$ $[0.583,0.823]$\\
-\texttt{protein\_iptm} \emph{(control)} & $0.511$ & $0.524$\\
-bridging & $0.533$ & $0.500$\\
-interface contacts & $0.379$ & $0.518$\\
-\bottomrule
-\end{tabular}}
-\caption{Discrimination AUC, true partner versus cross-paired compound. Intervals are
-$95\%$ from a $2{,}000$-fold bootstrap resampling families. Chance is $0.5$.}
-\label{tab:triage}
-\end{table}
+Discrimination AUC, unconstrained versus conditioned, with $95\,\%$ intervals from a
+$2{,}000$-fold bootstrap resampling families: \texttt{ligand\_iptm}
+$\mathbf{0.646}\,[0.529,0.753]$ against $0.699\,[0.583,0.823]$; \texttt{protein\_iptm}
+$0.511$ against $0.524$; bridging $0.533$ against $0.500$; interface contacts $0.379$
+against $0.518$. Chance is $0.5$.
 
 \textbf{The frozen model already discriminates, weakly}, and \textbf{conditioning does not
 move that}. \texttt{ligand\_iptm} alone reaches AUC $0.646$ with an interval excluding
@@ -781,16 +763,15 @@ exchange) serve the former, experiments naming specific residues (cross-linking 
 spectrometry) the latter.
 
 \paragraph{Implications for hit-triage pipelines.}
-Where these results touch practice, the E3 and target are \emph{fixed} and only the
-compound varies. Two findings apply. The information conditioning needs belongs to the
-\textbf{protein pair}, not the compound (\S\ref{sec:res-what}), so it is sourced once and
-reused across a library: \textbf{the cost of conditioning divides by the number of
-compounds}, and if the goal is to \emph{obtain structures} the route is economical at
-scale. \textbf{If the goal is to rank, our result is negative} (\S\ref{sec:res-triage}):
-the ranking signal lives in the ligand confidence, is independent of conditioning, and at
-$0.646$ is too weak to triage on, while the structural signals sit at chance --- so the
-natural strategy of preferring the compound that yields the better structure does not
-hold. \textbf{Conditioning solves the structure problem, not the compound problem.}
+Where these results touch practice the E3 and target are \emph{fixed} and only the compound
+varies. The information conditioning needs belongs to the \textbf{protein pair}, not the
+compound (\S\ref{sec:res-what}), so it is sourced once and reused across a library:
+\textbf{the cost of conditioning divides by the number of compounds}, and for
+\emph{obtaining structures} the route is economical at scale. \textbf{If the goal is to
+rank, our result is negative} (\S\ref{sec:res-triage}): the ranking signal lives in the
+ligand confidence, is independent of conditioning, and at $0.646$ is too weak to triage
+on, while the structural signals sit at chance. \textbf{Conditioning solves the structure
+problem, not the compound problem.}
 
 
 \paragraph{Limitations.}
@@ -821,13 +802,12 @@ hold. \textbf{Conditioning solves the structure problem, not the compound proble
 
 
 \paragraph{The fragility of the measurements themselves.}
-Four silent numerical failures in this work each produced \emph{exactly the value our
-preferred hypothesis predicted}: a swallowed exception read as a clean biological
-negative; NaN coordinates placing a geometric control precisely at the random floor; a
-metric saturating at the floor read as agreement between samples; and a diagnostic
-counter describing an operation the code was not performing. Conversely, two
-pre-registered falsification conditions fired against us, and one of them forced the
-reinterpretation in \S\ref{sec:res-region}. \S\ref{app:corrections} lists all of them.
+Four silent numerical failures each produced \emph{exactly the value our preferred
+hypothesis predicted} --- a swallowed exception read as a clean biological negative, NaN
+coordinates placing a control at the random floor, a floor-saturated metric read as
+agreement between samples, and a counter describing an operation the code was not
+performing. Conversely two pre-registered falsification conditions fired against us, one
+forcing the reinterpretation in \S\ref{sec:res-region}; \S\ref{app:corrections} lists all.
 The rule we adopted is one line: \textbf{when a negative control returns the number your
 hypothesis predicts, verify that it failed for the reason you think.}
 
@@ -861,12 +841,12 @@ pairs} --- and neither requirement is what a supplier would have guessed. The pr
 also has a boundary we measured rather than assumed: conditioning repairs structures and
 does not rank compounds.
 
-Four practical recommendations follow, none of them the ones we expected to write.
-(i) Where a donor exists, \textbf{retrieve rather than predict}, and use the retrieved
-patch whole rather than its ranked head. (ii) \textbf{Do not expand a predicted patch
-without a spatial-coherence filter} --- unfiltered expansion costs $-0.315$ DockQ.
-(iii) Report the \textbf{spatial spread} of a supplied constraint rather than its
-precision. (iv) \textbf{Name the deposited entry a result depends on}; ours depends on one.
+Three practical recommendations follow, none of them the ones we expected to write.
+Where a donor exists, \textbf{retrieve rather than predict}, and use the retrieved patch
+whole rather than its ranked head. \textbf{Do not expand a predicted patch without a
+spatial-coherence filter}; unfiltered expansion costs $-0.315$ DockQ. And report the
+\textbf{spatial spread} of a supplied constraint rather than its precision --- naming, in
+the same breath, the deposited entry a result depends on, since ours depends on one.
 
 
 \paragraph{Future work.}
@@ -879,8 +859,8 @@ valuable one: the price is about ten dispersed pairs at residue-level accuracy, 
 have meets it, and cross-linking mass spectrometry --- which names residues while leaving
 distance loose --- matches the requirement exactly. And \textbf{quantitative endpoints}
 remain out of reach until an evaluation set carries activity labels, which neither
-benchmark used here provides. Beyond these, method conditioning, diffusion temperature and
-holo template retrieval are channels we mapped but did not open.
+benchmark used here provides. Method conditioning, diffusion temperature and holo
+template retrieval remain mapped but unopened.
 
 
 % =====================================================================
