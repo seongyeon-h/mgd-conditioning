@@ -13,6 +13,7 @@ Resumable: complexes whose processed structure already exists are skipped.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import shutil
@@ -44,7 +45,7 @@ def main():
     ap.add_argument("--jsonl", nargs="+", required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--cache", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache"))
+                    default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")))
     ap.add_argument("--msa-dir", type=Path, default=None)
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--chunk", type=int, default=200)

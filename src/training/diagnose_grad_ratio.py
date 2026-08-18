@@ -21,6 +21,7 @@ not mean equal usefulness. Sweep around it.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import sys
 from pathlib import Path
@@ -42,7 +43,7 @@ def main():
     ap.add_argument("--ckpt", type=Path, required=True)
     ap.add_argument("--boltz-processed", type=Path, required=True)
     ap.add_argument("--mol-dir", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache/mols"))
+                    default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols")
     ap.add_argument("--groups", default="sweep_existing,mgd_core")
     ap.add_argument("--lig-classes", default="glue_like")
     ap.add_argument("--blocks", type=int, default=1)

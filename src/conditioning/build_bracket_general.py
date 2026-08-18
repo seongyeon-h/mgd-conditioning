@@ -33,6 +33,7 @@
 """
 from __future__ import annotations
 
+import os
 import argparse
 import hashlib
 import json
@@ -74,7 +75,7 @@ def main() -> None:
     ap.add_argument("--cache-dir", type=Path, default=Path("data/trunk_cache"))
     ap.add_argument("--target-dir", type=Path, default=Path("train_targets"))
     ap.add_argument("--ckpt", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt"))
+                    default=Path(os.environ.get("BOLTZ_CKPT", "checkpoints/boltz2_conf.ckpt")))
     ap.add_argument("--yaml-src", type=Path, default=Path("data/yaml_mgdcore_off"))
     ap.add_argument("--out-dir", type=Path, default=Path("data/e20"))
     ap.add_argument("--max-distance", type=float, default=6.0)

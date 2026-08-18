@@ -14,6 +14,7 @@ pairs (the memorisation detector), LoRA norm, and gradient norms.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import math
@@ -520,7 +521,7 @@ def main():
                    help="dir from build_processed.py, with ground truth written "
                         "in by fill_gt_coords.py. Required when --w-diffusion>0")
     p.add_argument("--mol-dir", type=Path,
-                   default=Path("/data/aiffel/mgd/boltz_cache/mols"))
+                   default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols")
     p.add_argument("--val-jsonl", type=Path, default=None,
                    help="manifest holding the dev rows; defaults to --jsonl. "
                         "Required when --jsonl is a training-only manifest.")

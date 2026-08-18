@@ -7,6 +7,6 @@ abstract: >-
   conditioning channel is characterised by what it requires of whatever supplies
   it. Location can be communicated as a region; orientation cannot.
 authors:
-  - name: "AIGEN MGD Structure Team"
+  - name: "e-glue"
 year: 2026
 license: MIT

@@ -19,6 +19,7 @@ same sampling steps — only the adapter differs.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import shutil
@@ -92,7 +93,7 @@ def main():
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--cache-dir", type=Path, required=True)
     ap.add_argument("--cache", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache"))
+                    default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")))
     ap.add_argument("--jsonl", default="boltz_cache_input/cache_list.jsonl")
     ap.add_argument("--role", default="mgbench88")
     ap.add_argument("--msa-dir", type=Path, default=None)

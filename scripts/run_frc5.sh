@@ -2,8 +2,14 @@
 # EXP-22 (E-B) 5단계 · 최고 팔(b8, b9)을 시드 7, 8 로 재현한다.
 # 대조군 b0p 도 같이 돌려 시드마다 대조가 성립하는지 본다.
 set -u
-source /data/aiffel/mgd/env.sh
-cd /data/aiffel/run
+# 저장소 루트를 스크립트 위치에서 계산한다 — 어디서 실행해도 상대경로가 맞는다.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# 백본 위치는 환경변수로 바꿀 수 있다 (기본값은 저장소 안의 checkpoints/).
+BOLTZ_CKPT="${BOLTZ_CKPT:-checkpoints/boltz2_conf.ckpt}"
+BOLTZ_CACHE="${BOLTZ_CACHE:-checkpoints}"
+# 프로젝트 환경 스크립트가 있으면 읽는다 (없어도 진행).
+[ -f env.sh ] && source env.sh
 LOG=logs/frc5.log; mkdir -p logs
 say() { echo "[$(date +%m-%d_%H:%M)] [frc5] $*" | tee -a $LOG; }
 for i in $(seq 1 1200); do

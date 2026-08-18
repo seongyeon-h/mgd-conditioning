@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-DEFAULT_ROOT = Path(r"C:\Users\Hwang\Desktop\황성연\aigen\data")
+DEFAULT_ROOT = Path("data")
 
 
 def sha(s: str) -> str:

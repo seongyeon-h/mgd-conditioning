@@ -28,6 +28,7 @@
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import sys
@@ -79,7 +80,7 @@ def main() -> None:
     ap.add_argument("--target-dir", type=Path, default=Path("train_targets"),
                     help="채점용 truth 계산에만 쓰고 선택에는 쓰지 않는다")
     ap.add_argument("--ckpt", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt"))
+                    default=Path(os.environ.get("BOLTZ_CKPT", "checkpoints/boltz2_conf.ckpt")))
     ap.add_argument("--yaml-src", type=Path, default=Path("data/yaml88_off"))
     ap.add_argument("--out-dir", type=Path, default=Path("data/e18lp"))
     ap.add_argument("--radius", type=float, default=12.0)

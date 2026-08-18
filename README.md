@@ -91,10 +91,19 @@ docs/
 ```
 
 **No data is committed.** Deposited structures come from the RCSB PDB and MSAs are
-regenerated from ColabFold; `docs/reproduce.md` gives the exact procedure. Paths inside
-the scripts reflect the cluster the experiments ran on and are meant to be read as a
-record of what was executed — adapt `--rows`, `--out` and the checkpoint path to your
-own layout.
+regenerated from ColabFold; `docs/reproduce.md` gives the exact procedure.
+
+**Every path is relative to the repository root.** Shell scripts resolve the root from
+their own location, so they run correctly from anywhere. The backbone is expected at
+`checkpoints/` and can be moved with two environment variables:
+
+```bash
+export BOLTZ_CKPT=/path/to/boltz2_conf.ckpt   # default: checkpoints/boltz2_conf.ckpt
+export BOLTZ_CACHE=/path/to/boltz_cache       # default: checkpoints/
+```
+
+Inputs are read from `data/` and outputs written beside them; override with `--rows` and
+`--out` on any script.
 
 ---
 
@@ -168,3 +177,7 @@ python src/conditioning/analyse_frc.py
 ## Citation
 
 See `CITATION.cff`. Released under the MIT License.
+
+---
+
+**Team e-glue** · AI bootcamp final project, 2026.

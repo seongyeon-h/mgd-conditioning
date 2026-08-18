@@ -15,8 +15,14 @@
 #
 # 사용법:  nohup bash scripts/run_frc2.sh > logs/frc2_stdout.log 2>&1 &
 set -u
-source /data/aiffel/mgd/env.sh
-cd /data/aiffel/run
+# 저장소 루트를 스크립트 위치에서 계산한다 — 어디서 실행해도 상대경로가 맞는다.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# 백본 위치는 환경변수로 바꿀 수 있다 (기본값은 저장소 안의 checkpoints/).
+BOLTZ_CKPT="${BOLTZ_CKPT:-checkpoints/boltz2_conf.ckpt}"
+BOLTZ_CACHE="${BOLTZ_CACHE:-checkpoints}"
+# 프로젝트 환경 스크립트가 있으면 읽는다 (없어도 진행).
+[ -f env.sh ] && source env.sh
 mkdir -p logs
 LOG=logs/frc2.log
 say() { echo "[$(date +%m-%d_%H:%M)] [frc2] $*" | tee -a $LOG; }

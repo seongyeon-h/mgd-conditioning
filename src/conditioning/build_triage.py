@@ -69,7 +69,7 @@ def emit_yaml(row, ligand, constraints: str = "") -> str:
             # 풀기 때문에 그대로 쓰면 깨진다. 기존 yaml 과 같이 절대경로로 고정한다.
             m = str(p["msa"])
             if not m.startswith("/"):
-                m = "/data/aiffel/run/data/" + m.lstrip("./")
+                m = "data/" + m.lstrip("./")
             out.append("      msa: %s" % m)
     smi = ligand.get("smiles")
     out += ["  - ligand:", "      id: %s" % ligand["id"]]

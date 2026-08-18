@@ -25,8 +25,14 @@
 set -u
 MODE="${1:?사용법: run_e20.sh floor|arms [seed]}"
 SEED="${2:-17}"
-source /data/aiffel/mgd/env.sh
-cd /data/aiffel/run
+# 저장소 루트를 스크립트 위치에서 계산한다 — 어디서 실행해도 상대경로가 맞는다.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# 백본 위치는 환경변수로 바꿀 수 있다 (기본값은 저장소 안의 checkpoints/).
+BOLTZ_CKPT="${BOLTZ_CKPT:-checkpoints/boltz2_conf.ckpt}"
+BOLTZ_CACHE="${BOLTZ_CACHE:-checkpoints}"
+# 프로젝트 환경 스크립트가 있으면 읽는다 (없어도 진행).
+[ -f env.sh ] && source env.sh
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 SAMPLES=2
@@ -35,8 +41,8 @@ mkdir -p logs
 say() { echo "[$(date +%m-%d_%H:%M)] [e20 $MODE s$SEED] $*" >> $LOG; }
 
 # 팀원 점유 GPU 자동 회피
-# 🔴 2026-08-14 수정 — "cmdline 에 /data/aiffel 이 있으면 우리 것"이라는 이전 판정은
-# 같은 aiffel 계정으로 도는 팀원 MD 작업(/data/aiffel/md/scripts/run_md.py)을 우리 것으로
+# 🔴 2026-08-14 수정 — "cmdline 이 우리 프로젝트 경로면 우리 것"이라는 이전 판정은
+# 같은 계정으로 도는 팀원 작업을 우리 것으로
 # 오판했다. 우리 파이프라인 프로세스만 우리 것으로 센다.
 OURS='boltz predict|cache_trunk\.py'
 free_gpus() {
@@ -92,8 +98,8 @@ for g in $GPUS; do
   [ -d "$WORK/g$g" ] || continue
   CUDA_VISIBLE_DEVICES=$g nohup boltz predict "$WORK/g$g" \
     --out_dir "$OUT/g$g" \
-    --checkpoint /data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt \
-    --cache /data/aiffel/mgd/boltz_cache --no_kernels \
+    --checkpoint "$BOLTZ_CKPT" \
+    --cache "$BOLTZ_CACHE" --no_kernels \
     --recycling_steps 3 --sampling_steps 200 --diffusion_samples $SAMPLES \
     --seed $SEED --output_format mmcif --num_workers 2 --override \
     > "logs/e20_${MODE}_s${SEED}_g$g.log" 2>&1 &

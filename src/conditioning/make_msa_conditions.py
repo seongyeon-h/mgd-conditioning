@@ -22,6 +22,7 @@ them.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import shutil
@@ -94,8 +95,8 @@ def main():
     print(f"calling {args.server} for {len(rows)} targets "
           f"(public PDB sequences only)")
     process_inputs(data=sorted(ydir.glob("*.yaml")), out_dir=proc,
-                   ccd_path=Path("/data/aiffel/mgd/boltz_cache/ccd.pkl"),
-                   mol_dir=Path("/data/aiffel/mgd/boltz_cache/mols"),
+                   ccd_path=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "ccd.pkl",
+                   mol_dir=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols",
                    use_msa_server=True, msa_server_url=args.server,
                    msa_pairing_strategy="greedy", boltz2=True)
 

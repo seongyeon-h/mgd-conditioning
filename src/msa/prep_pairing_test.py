@@ -18,7 +18,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\Hwang\Desktop\황성연\aigen")
+ROOT = Path(".")
 DATA = ROOT / "data"
 PROBE = DATA / "msa_build" / "pairing_probe"
 UNP = DATA / "msa_build" / "raw_unpaired"

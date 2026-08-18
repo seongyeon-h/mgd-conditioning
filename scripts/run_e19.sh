@@ -59,8 +59,14 @@
 # 사용법:  bash run_e19.sh 7
 set -u
 SEED="${1:?사용법: run_e19.sh <seed>}"
-source /data/aiffel/mgd/env.sh
-cd /data/aiffel/run
+# 저장소 루트를 스크립트 위치에서 계산한다 — 어디서 실행해도 상대경로가 맞는다.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# 백본 위치는 환경변수로 바꿀 수 있다 (기본값은 저장소 안의 checkpoints/).
+BOLTZ_CKPT="${BOLTZ_CKPT:-checkpoints/boltz2_conf.ckpt}"
+BOLTZ_CACHE="${BOLTZ_CACHE:-checkpoints}"
+# 프로젝트 환경 스크립트가 있으면 읽는다 (없어도 진행).
+[ -f env.sh ] && source env.sh
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 WORK=data/e19_s${SEED}_sh
@@ -70,7 +76,7 @@ SAMPLES=2
 mkdir -p logs
 say() { echo "[$(date +%m-%d_%H:%M)] [e19 s$SEED] $*" >> $LOG; }
 
-# 팀원 점유 GPU 자동 회피 — /data/aiffel 밖 프로세스가 붙은 카드는 제외
+# 팀원 점유 GPU 자동 회피 — 우리 파이프라인 밖 프로세스가 붙은 카드는 제외
 free_gpus() {
   local out=""
   for i in 0 1 2 3; do
@@ -78,7 +84,7 @@ free_gpus() {
     for p in $(nvidia-smi -i "$i" --query-compute-apps=pid --format=csv,noheader 2>/dev/null); do
       p=${p//[!0-9]/}
       [ -z "$p" ] && continue
-      if ! tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "/data/aiffel"; then
+      if ! tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -qE "boltz predict|cache_trunk.py"; then
         foreign=1
       fi
     done
@@ -130,8 +136,8 @@ for g in $GPUS; do
   [ -d "$WORK/g$g" ] || continue
   CUDA_VISIBLE_DEVICES=$g nohup boltz predict "$WORK/g$g" \
     --out_dir "$OUT/g$g" \
-    --checkpoint /data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt \
-    --cache /data/aiffel/mgd/boltz_cache --no_kernels \
+    --checkpoint "$BOLTZ_CKPT" \
+    --cache "$BOLTZ_CACHE" --no_kernels \
     --recycling_steps 3 --sampling_steps 200 --diffusion_samples $SAMPLES \
     --seed $SEED --output_format mmcif --num_workers 2 --override \
     > "logs/e19_s${SEED}_g$g.log" 2>&1 &

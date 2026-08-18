@@ -16,6 +16,7 @@ Three numbers settle it, measured across a size range:
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import shutil
@@ -73,7 +74,7 @@ def main():
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--jsonl", required=True)
     ap.add_argument("--cache", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache"))
+                    default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")))
     ap.add_argument("--n", type=int, default=6)
     args = ap.parse_args()
 

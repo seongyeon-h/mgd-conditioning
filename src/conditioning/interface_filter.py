@@ -183,7 +183,7 @@ def grade_row(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path,
-                    default=Path(r"C:\Users\Hwang\Desktop\황성연\aigen\data"))
+                    default=Path("data"))
     ap.add_argument("--files", nargs="*",
                     default=["cache_input.jsonl", "cache_input_mgtbind.jsonl"])
     ap.add_argument("--workers", type=int, default=8)

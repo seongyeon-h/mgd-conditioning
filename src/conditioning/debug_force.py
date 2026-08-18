@@ -17,6 +17,7 @@
 """
 from __future__ import annotations
 
+import os
 import argparse
 import sys
 from pathlib import Path
@@ -91,8 +92,8 @@ def main() -> None:
     sys.argv = [
         "boltz", "predict", str(work),
         "--out_dir", str(args.out / "out"),
-        "--checkpoint", "/data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt",
-        "--cache", "/data/aiffel/mgd/boltz_cache", "--no_kernels",
+        "--checkpoint", os.environ.get("BOLTZ_CKPT", "checkpoints/boltz2_conf.ckpt"),
+        "--cache", os.environ.get("BOLTZ_CACHE", "checkpoints"), "--no_kernels",
         "--recycling_steps", "3", "--sampling_steps", "200",
         "--diffusion_samples", "1", "--seed", "17",
         "--output_format", "mmcif", "--num_workers", "2", "--override",

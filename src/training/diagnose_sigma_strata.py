@@ -36,6 +36,7 @@ objective). If they match `frozen` at every sigma, the flat curve was honest.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import sys
@@ -58,7 +59,7 @@ def main():
     ap.add_argument("--ckpt", type=Path, required=True)
     ap.add_argument("--boltz-processed", type=Path, required=True)
     ap.add_argument("--mol-dir", type=Path,
-                    default=Path("/data/aiffel/mgd/boltz_cache/mols"))
+                    default=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols")
     ap.add_argument("--groups", default="eval")
     ap.add_argument("--roles", default="dev")
     ap.add_argument("--cond", action="append", default=[],

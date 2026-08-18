@@ -15,8 +15,14 @@ shift 2
 SRC_DIRS="$@"
 [ -z "$SRC_DIRS" ] && { echo "yaml_dir 이 없다"; exit 1; }
 
-source /data/aiffel/mgd/env.sh
-cd /data/aiffel/run
+# 저장소 루트를 스크립트 위치에서 계산한다 — 어디서 실행해도 상대경로가 맞는다.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+# 백본 위치는 환경변수로 바꿀 수 있다 (기본값은 저장소 안의 checkpoints/).
+BOLTZ_CKPT="${BOLTZ_CKPT:-checkpoints/boltz2_conf.ckpt}"
+BOLTZ_CACHE="${BOLTZ_CACHE:-checkpoints}"
+# 프로젝트 환경 스크립트가 있으면 읽는다 (없어도 진행).
+[ -f env.sh ] && source env.sh
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 WORK=data/${TAG}_sh
@@ -27,9 +33,9 @@ mkdir -p logs
 say() { echo "[$(date +%m-%d_%H:%M)] [$TAG s$SEED] $*" >> $LOG; }
 
 # 🔴 2026-08-14 두 번 고쳤다. 경위를 남긴다.
-#   (1) 원래 판정은 "cmdline 에 /data/aiffel 이 있으면 우리 것"이었다. 다른 팀
+#   (1) 원래 판정은 "cmdline 이 우리 프로젝트 경로면 우리 것"이었다. 다른 팀
 #       (/data/ab_design)만 상정한 규칙이라, 같은 aiffel 계정으로 도는 팀원의 MD
-#       작업(/data/aiffel/md/scripts/run_md.py)을 우리 것으로 오판했다.
+#       작업이 같은 계정으로 돌면 그것도 우리 것으로 오판한다.
 #   (2) 그렇다고 "외부 프로세스가 하나라도 있으면 회피"로 바꾸면, 카드당 460 MiB 밖에
 #       안 쓰는 MD 때문에 80 GB 카드를 통째로 포기하게 된다.
 #   ⇒ 소유자가 아니라 **잔여 VRAM** 으로 판정한다. 우리 작업이 실제로 필요한 만큼
@@ -75,8 +81,8 @@ for g in $GPUS; do
   [ -d "$WORK/g$g" ] || continue
   CUDA_VISIBLE_DEVICES=$g nohup boltz predict "$WORK/g$g" \
     --out_dir "$OUT/g$g" \
-    --checkpoint /data/aiffel/mgd/boltz_cache/boltz2_conf.ckpt \
-    --cache /data/aiffel/mgd/boltz_cache --no_kernels \
+    --checkpoint "$BOLTZ_CKPT" \
+    --cache "$BOLTZ_CACHE" --no_kernels \
     --recycling_steps 3 --sampling_steps 200 --diffusion_samples $SAMPLES \
     --seed $SEED --output_format mmcif --num_workers 2 --override \
     > "logs/${TAG}_g$g.log" 2>&1 &

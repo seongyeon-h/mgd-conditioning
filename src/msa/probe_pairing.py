@@ -20,7 +20,7 @@ import statistics as st
 import sys
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\Hwang\Desktop\황성연\aigen")
+ROOT = Path(".")
 DATA = ROOT / "data"
 MM = ROOT / "boltz2" / "src" / "boltz" / "data" / "msa" / "mmseqs2.py"
 

@@ -16,12 +16,13 @@ frozen distogram head is read off the resulting z, and the inter-chain contact
 recall is logged. That is the same quantity EXP-06 measured at Spearman 0.86
 against DockQ, so it stands in for structure without paying 200 denoising steps.
 
-No caching is deliberate: /data/aiffel is at 96% with 87 GB free, and a full-size
+No caching is deliberate: the shared volume was at 96% capacity, and a full-size
 z is ~110 MB. We only need one scalar per complex, so writing z would cost 4 GB to
 recover numbers we can compute in the same pass.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import sys
@@ -152,8 +153,8 @@ def main():
     print(f"[{args.tag}] proceeding with {len(rows)} targets")
     out_dir = work / "processed"
     process_inputs(data=sorted((work / "yaml").glob("*.yaml")), out_dir=out_dir,
-                   ccd_path=Path("/data/aiffel/mgd/boltz_cache/ccd.pkl"),
-                   mol_dir=Path("/data/aiffel/mgd/boltz_cache/mols"),
+                   ccd_path=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "ccd.pkl",
+                   mol_dir=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols",
                    use_msa_server=False, msa_server_url="",
                    msa_pairing_strategy="greedy", boltz2=True)
     processed = BoltzProcessedInput(
@@ -167,7 +168,7 @@ def main():
     dm = Boltz2InferenceDataModule(manifest=processed.manifest,
                                    target_dir=processed.targets_dir,
                                    msa_dir=processed.msa_dir,
-                                   mol_dir=Path("/data/aiffel/mgd/boltz_cache/mols"),
+                                   mol_dir=Path(os.environ.get("BOLTZ_CACHE", "checkpoints")) / "mols",
                                    num_workers=2, constraints_dir=processed.constraints_dir,
                                    template_dir=processed.template_dir,
                                    extra_mols_dir=processed.extra_mols_dir, override_method=None)
