@@ -1,0 +1,36 @@
+# --- 데이터와 산출물은 저장소에 두지 않는다 ---
+# 등재 구조는 RCSB PDB에서, MSA는 ColabFold에서 재생성한다.
+data/
+train_targets/
+logs/
+*.npz
+*.a3m
+*.cif
+*.pdb
+*.sdf
+*.ckpt
+*.jsonl
+
+# --- 자격증명 (절대 커밋 금지) ---
+*.pem
+*.key
+*.env
+.env*
+id_rsa*
+
+# --- 빌드 산출물 ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.pdf
+paper/*.synctex.gz
+
+.DS_Store
+.vscode/
+.idea/

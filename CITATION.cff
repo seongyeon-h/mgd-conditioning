@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this code or its findings, please cite the paper below."
+title: "Conditioning, Not Training: What the Input Interface of a Frozen Co-Folding Model Actually Requires"
+abstract: >-
+  A frozen co-folding backbone is improved on molecular glue ternary complexes
+  without updating a single weight, by conditioning it at the input. Each
+  conditioning channel is characterised by what it requires of whatever supplies
+  it. Location can be communicated as a region; orientation cannot.
+authors:
+  - name: "AIGEN MGD Structure Team"
+year: 2026
+license: MIT

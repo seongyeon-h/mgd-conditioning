@@ -1,0 +1,1402 @@
+% =====================================================================
+%  Workshop submission (English) — CVPR 2017 style · two-column · 8 pages
+%
+%  Overleaf: Menu > Compiler = XeLaTeX (or pdfLaTeX; no Korean in this file)
+%  Requires cvpr.sty, cvpr_eso.sty, eso-pic.sty, ieee.bst in the same folder.
+%
+%  Korean counterpart: interim_ko.tex — keep the two structurally in sync.
+% =====================================================================
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{cvpr}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[pagebackref=true,breaklinks=true,colorlinks,bookmarks=false]{hyperref}
+
+\def\cvprPaperID{****}
+\def\httilde{\mbox{\tt\raisebox{-.5ex}{\symbol{126}}}}
+
+% Shrink a table to the column only when it would otherwise overflow.
+\newcommand{\fitcol}[1]{%
+  \resizebox{\ifdim\width>\linewidth \linewidth\else\width\fi}{!}{#1}}
+\setlength{\tabcolsep}{4pt}
+
+\begin{document}
+
+\title{Conditioning, Not Training:\\
+       What the Input Interface of a Frozen Co-Folding Model Actually Requires}
+
+\author{Seongyeon Hwang\\
+AIGEN\\
+{\tt\small 9813nuri@gmail.com}
+\and
+Co-authors\\
+Affiliation\\
+{\tt\small email}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Co-folding models fold individual proteins well and assemble molecular-glue ternary
+complexes badly, and the obvious remedy --- training on the failure mode --- is
+unavailable to almost everyone and, we find, ineffective. Five learnable objectives on
+the pair representation and a low-rank adaptation inside the diffusion decoder all fail
+to move the benchmark beyond its minimum detectable effect, and a three-seed replication
+retracts our own best number as noise. We therefore ask what can be achieved by
+\textbf{conditioning the frozen model at its input} instead, and what each conditioning
+channel actually requires --- a question the literature leaves open because site
+conditioning is always evaluated with ground-truth sites.
+
+We first localise the failure. It lies in the pair representation rather than in the
+decoder: in all 56 complexes where the decoder fails, the representation is already
+wrong. The deficit reduces to the glue-contact residues of \emph{one} chain ---
+supplying only that side reproduces the ground-truth oracle on the largest failure
+family ($0/20 \rightarrow 20/20$), while supplying the opposite side changes almost
+nothing. As a proof of concept for the conditioning thesis we then drive the backbone's
+own pocket-constraint interface, which recovers roughly half of the frozen model's 49
+failures ($2/47 \rightarrow 22/47$).
+
+The missing quantity is a property of the scaffold protein rather than of the compound,
+so it can be retrieved from a single deposited entry; a learned predictor recovers it
+at $6.1\times$ its random floor on 52 genuinely novel proteins. Most consequentially,
+the conjunctive proximity constraint that consumes this quantity communicates a
+\emph{region}, not a residue set: a constraint containing \textbf{zero} correct residues
+still scores $17/20$, outcomes order by the distance of the furthest listed residue
+rather than by precision, and probing the representation shows the constraint restoring
+the dead interface channel ($z_A$ median $0.000 \rightarrow 0.640$; $0.000 \rightarrow
+0.363$ with no correct residue at all). A spatial-coherence filter derived from this
+observation, using no ground-truth labels, lifts a failing predictor from $5/20$ to
+$20/20$ over three diffusion seeds. Residue-level \texttt{precision@k} --- the objective
+any supplier would optimise --- is therefore the wrong one, a conclusion that applies to
+any system injecting predicted contacts into a structure generator. Finally we separate
+two claims that are easily conflated: on 50 unseen post-cutoff complexes the region
+behaviour persists (near-shell noise is indistinguishable from ground truth, far-shell
+noise is uniformly dead), yet supplying the quantity rescues only a small minority ---
+ground-truth pockets on \emph{both} chains reach $5/50$. What the constraint communicates
+generalises; that filling it repairs the structure does not.
+
+We then apply the same method to the failures a ground-truth pocket does \emph{not} rescue
+and characterise three further channels. \textbf{Input chemical composition} repairs only
+the freedom it governs: restoring a missing cofactor takes switch~I from $3.69$ to
+$0.84$\,\AA{} while a control region stays fixed, yet recovers no structure at all.
+\textbf{Contact constraints} can be enforced, and combined with the pocket constraint take
+that stratum from $1/22$ to $12.3/22$ over three seeds with no weight updated; a control
+that strengthens the sampler without any constraint is indistinguishable from baseline, so
+the gain belongs to the channel. The two channels carry different degrees of freedom ---
+the pocket fixes where the ligand sits, contacts fix how the proteins are oriented.
+Critically, \textbf{the region law does not transfer}: displacing contact-pair residues by
+$10$--$20$\,\AA{} leaves five percent of the ground-truth result. \emph{Location can be
+communicated as a region; orientation cannot.} Finally we show this conditioning does not
+propagate to compound selection --- the frozen model already separates true partners from
+cross-paired compounds at AUC $0.646$, and conditioning does not move that number
+($\Delta = +0.053$, interval spanning zero).
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Molecular glue degraders are small molecules that create a protein--protein interface
+which neither partner forms alone, redirecting a target protein to the degradation
+machinery. The modality reaches targets previously classed as undruggable, but its
+discovery remains substantially serendipitous. Moving to rational design requires
+predicting \emph{which compound joins which two proteins in which arrangement}, and the
+unit of that prediction is the ternary complex structure. The reliability of ternary
+structure prediction is therefore a bottleneck on the design of the entire modality.
+
+The problem is neither docking nor folding. The relative placement of the two proteins
+is determined by the ligand, and the position of the ligand is determined in turn by
+that placement. Co-folding models are strong on individual folds and on constitutive
+complexes, and markedly weak on this circular dependency: on the dedicated benchmark
+MGBench-88, the best public method reaches $50.6\,\%$ interface success and
+$32.9\,\%$ glue-placement success~\cite{liao2025mgbench,abramson2024af3}.
+
+\paragraph{Related work.}
+Four lines are adjacent to ours.
+
+\emph{(i) Scepticism about generalisation.} An evaluation over 2{,}600 post-cutoff
+protein--ligand systems reports that current methods substantially \emph{memorise}
+training poses and degrade sharply on novel pocket--ligand
+pairs~\cite{skrinjar2025memorisation}. Our \S\ref{sec:res-supply} contributes a
+quantified instance.
+
+\emph{(ii) Steering the decoder.} Improvements specific to glue ternary complexes apply
+guidance to the diffusion process, moving samples toward a desired
+region~\cite{fksfold,ydsgluefold}. This tacitly assumes the representation already
+carries the right information and only the sampler fails to find it.
+
+\emph{(iii) Site conditioning.} A separate line supplies binding-site information to
+raise accuracy. SiteAF3~\cite{siteaf3} fine-tunes AlphaFold3's diffusion module with the
+receptor held fixed, initialises ligand noise around the pocket centre, and embeds
+pocket and hotspot residues through the MSA module, reporting consistent gains. Chai-1
+trains with constraints sampled from ground truth under dropout so that the model is
+robust to partial or noisy constraints, and Boltz-2~\cite{boltz2} exposes a pocket
+constraint as a public interface.
+\textbf{Without exception this line is evaluated with sites derived from ground truth.}
+SiteAF3's pockets and hotspots are cut from the true ligand position; the behaviour
+under an incorrect site is not reported. That \emph{conditioning helps} is established;
+\emph{what a supplier must satisfy} has not been measured. The closest observation is
+SiteAF3's sweep of the noise-initialisation radius, which found no significant
+difference over $3.5$--$15.0$\,\AA. That indicates spatial slack is tolerated, but it
+measures where sampling starts, not how wrong the listed residues may be.
+
+\emph{(iv) Probing and manipulating representations.} Recent work analyses co-folding
+internals with linear probes and causal interventions, or scales the pair representation
+at inference time to obtain conformational diversity. The former targets per-residue
+secondary structure and sequence chemistry and does not address interfaces, constraints,
+or failure diagnosis.
+
+\paragraph{Our position: conditioning rather than training.}
+Retraining a co-folding backbone is out of reach for most groups, and our own attempts
+(\S\ref{sec:res-training}) produce nulls that the benchmark cannot resolve. The frozen
+model, however, already exposes several \emph{conditioning channels} at its input, each
+of which changes the prediction without touching a weight. We take these as the object
+of study and ask, for each, \textbf{what it actually requires of whatever supplies it.}
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lll}
+\toprule
+channel & what it asserts & this work\\
+\midrule
+templates & structural prior & used; effective\\
+\textbf{pocket constraint} & binder near \emph{all} listed residues & \textbf{studied in depth}\\
+\textbf{contact constraint} & one token pair within a distance & \textbf{characterised} (\S\ref{sec:res-contact})\\
+\texttt{force} flag & constraint as a diffusion potential & characterised: inert alone\\
+input chemical composition & cofactors present in the input & characterised (\S\ref{sec:res-cofactor})\\
+method conditioning & experimental modality & not used\\
+MSA composition & evolutionary context & used (pairing: null)\\
+repetition + selection & inference-time search & used; effective\\
+\bottomrule
+\end{tabular}}
+\caption{Conditioning channels the frozen backbone already exposes. The pocket constraint
+is the proof of concept; the contact constraint and input composition are then
+characterised on the failures the pocket constraint does not reach.}
+\label{tab:channels-cond}
+\end{table}
+
+The pocket constraint is the most primitive of these and the one for which a ground-truth
+oracle is constructible, which makes it the right place to start: it lets us pin a
+ceiling and a floor and then ask what a supplier must satisfy. We are not the first to
+condition on pockets; what we do is \textbf{measure what that conditioning requires}, and
+the answer --- not whether the listed residues are correct, but whether they lie in one
+neighbourhood --- implies that the standard objective is misspecified for every system
+using this interface. To get there we first localise \textbf{what information the frozen
+model lacks} when it fails, then attempt to supply it from every available source. The
+backbone is never retrained.
+
+We also note a difference in problem setting: site-conditioning work generally fixes the
+receptor and places a ligand into it. In molecular glues the relative placement of the
+two proteins is itself unknown and is the entire failure, so fixing the receptor does
+not apply.
+
+\paragraph{Contributions.}
+\begin{enumerate}\itemsep2pt
+\item \textbf{Localisation.} The failure is in the pair representation, not the
+      diffusion decoder: all 56 complexes with a failed decoder already carry a wrong
+      representation. The representation holds interface and pocket knowledge in two
+      nearly independent channels that degrade in \emph{opposite} directions with
+      complex size.
+\item \textbf{Negative results with power analysis.} Five learnable objectives on the
+      representation and a low-rank adaptation inside the decoder do not exceed the
+      benchmark's minimum detectable effect ($+0.028$ DockQ). A three-seed replication
+      retracts our own best benchmark number as noise.
+\item \textbf{Identification of the missing quantity} as one chain's glue-contact
+      residues, with floor and ceiling pinned by construction so that a candidate
+      supplier is judged in a single run.
+\item \textbf{Reclassification from prediction to annotation}, with retrieval succeeding
+      from a single deposited entry, a leakage audit quantifying an earlier apparent
+      success at $+0.23$ precision, and a corrected verdict on learned prediction over
+      52 novel proteins.
+\item \textbf{The constraint communicates a region.} A constraint with zero correct
+      residues scores $17/20$; outcomes order by the furthest listed residue. From this
+      follows a filter that uses no ground-truth labels and restores a failing predictor
+      to oracle-level performance.
+\item \textbf{Two conditioning channels carry different degrees of freedom, and the
+      residual failures need both.} On the hardest stratum --- the complexes a
+      ground-truth pocket does not rescue --- the pocket constraint pulls the ligand in
+      ($15.8\to10.8$\,\AA) while the interface stays at $0/22$, and enforced contact
+      pairs build the interface ($7/22$) while the ligand does not move. Supplying both
+      gives $12.3/22$ averaged over three seeds, with no weight updated. A control that
+      enables the same sampler strengthening with no constraint at all is
+      indistinguishable from baseline ($0.7/22$), so the gain belongs to the channel.
+\item \textbf{Location travels as a region; orientation does not.} Carrying the region law
+      over from the pocket channel to the contact channel breaks it: displacing the
+      residues of each pair by $10$--$20$\,\AA{} until no true contact remains costs all
+      but five percent of the ground-truth result. Supplier requirements therefore differ
+      by channel --- location-asserting channels are served at region resolution, whereas
+      orientation-asserting channels need residue resolution but not the whole interface
+      (they saturate near ten pairs).
+\end{enumerate}
+
+% =====================================================================
+\section{Method}
+\label{sec:method}
+
+Rather than training a new model, we treat a frozen co-folding model as the object of
+measurement: we localise which stage of the pipeline carries the failure, then measure
+how far structure recovers when the missing quantity is supplied from outside. This
+section describes the instruments that make those measurements possible --- a probe that
+reads the representation directly, an oracle whose ceiling and floor are pinned by
+construction, and three supply routes.
+
+\subsection{Overview}
+\label{sec:flow}
+
+Figure~\ref{fig:flow} shows the arrangement. The frozen backbone is a two-stage
+pipeline: a Pairformer trunk produces a single representation $s$ and a pair
+representation $z$, and a diffusion decoder produces coordinates. We intervene at four
+points only: \textbf{(A)} learned modules on the representation, \textbf{(B)} low-rank
+adaptation inside the decoder, \textbf{(C)} repetition and selection at inference, and
+\textbf{(D)} supply of externally sourced contacts through the backbone's own pocket
+constraint interface.
+
+Two design choices carry the analysis. First, the backbone is frozen throughout, so
+every comparison shares the same pretrained knowledge and observed differences come from
+the intervention alone. Second, a probe reads $z$ without passing through the diffusion
+decoder, so we can ask what the representation believes without a 200-step rollout.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw,rounded corners=1pt,align=center,inner sep=3pt,minimum height=5.5mm},
+  frozen/.style={box,fill=black!5},
+  act/.style={box,fill=blue!8,draw=blue!55},
+  ar/.style={-{Latex[length=1.4mm]},gray!70},
+]
+\node[frozen] (in)   {input\\{\tiny sequences $\cdot$ MSA $\cdot$ ligand}};
+\node[frozen,right=3mm of in] (tr) {Pairformer\\trunk};
+\node[frozen,right=3mm of tr] (rep) {$s$,\ $z$};
+\node[frozen,below=5mm of rep] (dec) {diffusion\\decoder};
+\node[frozen,left=3mm of dec] (out) {structure};
+
+\draw[ar] (in)--(tr); \draw[ar] (tr)--(rep); \draw[ar] (rep)--(dec); \draw[ar] (dec)--(out);
+
+\node[act,above=4mm of rep,xshift=-5mm] (A) {(A) learned on $z$};
+\node[act,below=4mm of dec,xshift=8mm]  (B) {(B) LoRA in decoder};
+\node[act,left=4mm of out]              (C) {(C) repeat + select};
+\draw[ar,blue!55] (A)--(rep); \draw[ar,blue!55] (B)--(dec); \draw[ar,blue!55] (out)--(C);
+
+\node[act,above=4mm of in,xshift=2mm] (D) {(D) supply: pocket constraint};
+\draw[ar,blue!55] (D)--(in);
+
+\begin{scope}[on background layer]
+\node[draw,dashed,gray,rounded corners,fit=(in)(tr)(rep)(dec)(out),
+      inner sep=4pt,label={[gray,font=\tiny]below:{frozen}}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{The frozen backbone (grey) and the four intervention points (blue). The
+conclusion of this work is that (A) and (B) do not move structure beyond what the
+benchmark can detect, while (C) and (D) work without any training. Note that (D) enters
+\emph{before} the trunk: the constraint is encoded as a token-pair feature added to the
+initial pair representation, so it propagates through all trunk blocks.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Experimental setup}
+\label{sec:setup}
+
+\paragraph{Backbone and probe.}
+We use Boltz-2~\cite{boltz2}. A 64-block Pairformer trunk produces a per-residue single
+representation $s \in \mathbb{R}^{N \times 384}$ and a pair representation
+$z \in \mathbb{R}^{N \times N \times 128}$; a 24-layer diffusion decoder produces
+coordinates. The probe applies the backbone's own frozen distogram head --- a single
+$\mathrm{Linear}(128,64)$ over 64 bins spanning $2$--$22$\,\AA{} --- to the symmetrised
+$z$. Its inter-chain contact recall correlates with final DockQ at Spearman $0.86$,
+which is why it serves as a decoder-free proxy for structural outcome.
+
+\paragraph{Evaluation.}
+The benchmark is MGBench-88~\cite{liao2025mgbench}. Success criteria are
+\textbf{PPI} $=$ DockQ~\cite{dockq} $\ge 0.49$ for the interface and \textbf{MG} $=$
+ligand RMSD $< 2.0$\,\AA{} for glue placement; \S\ref{app:metrics} defines both and
+justifies the thresholds. Unless stated otherwise we score a single top-ranked sample;
+where two samples are used, one is selected by the backbone's own
+\texttt{protein\_iptm}.
+
+\paragraph{Inference-variance protocol.}
+Structure-level counts in this regime are not reproducible across runs
+(\S\ref{sec:res-seed}). Every inference therefore passes an explicit diffusion seed, and
+every structure-level ratio is reported over at least three seeds with the seed spread
+(max $-$ min) stated alongside.
+
+\paragraph{Training data and leakage exclusion.}
+Experiments involving training --- adapters on the representation, low-rank adaptation,
+and the weak-side predictor --- use data assembled from DeepTernary, MGTBind and
+post-cutoff RCSB depositions. The cutoff is 2023-06-01 by release date and MSAs are
+unpaired throughout. Labels for the weak-side predictor come from any structure with a
+bridging ligand and are therefore plentiful: 4{,}441 rows over 1{,}719 distinct proteins.
+
+Leakage exclusion produced a finding of its own, so we state the rule.
+\textbf{Splitting by exact sequence hash is not sufficient}: a different construct of the
+same protein has a different string and passes. Our rule is
+\emph{homolog} (sequence identity $\ge 0.50$ to any evaluation weak side) $\cup$
+\emph{same PDB identifier as the benchmark}, removing 227 of 4{,}392 training rows. Both
+clauses are necessary --- 36 rows caught only by the identifier clause escape the
+homology filter.
+
+\paragraph{Compute.}
+All runs used a shared four-GPU A100 (80\,GB) server. Inference defaults are templates
+disabled, 200 sampling steps, 3 recycling iterations and 2 diffusion samples.
+
+\subsection{An oracle with a pinned floor and ceiling}
+\label{sec:oracle-design}
+
+Most measurements here take the form ``supply information $X$; how far does structure
+recover?'' Such a measurement is interpretable only if the ceiling and the floor of
+recovery are fixed on the same scale. We make them so by construction.
+
+Pocket residues are defined as those within $8$\,\AA{} of any ligand atom and are passed
+through the backbone's \texttt{pocket} constraint with a maximum distance of $6$\,\AA.
+This constraint is \emph{conjunctive}: it asserts that the ligand lies within that
+distance of \emph{every} listed residue. That property becomes decisive in
+\S\ref{sec:res-region}.
+
+On the largest failure family --- twenty complexes of one scaffold pair carrying twenty
+different glues --- the two extremes are: no constraint gives PPI $0/20$ (the
+\emph{floor}); the ground-truth weak-side pocket with the strong side left to the model
+gives PPI $20/20$ (the \emph{ceiling}). Because both are fixed, any candidate supplier
+is judged in a single 20-complex run and its result read directly on a $0$--$20$ scale.
+
+\subsection{Three supply routes}
+\label{sec:suppliers}
+
+Once the missing quantity is narrowed to one chain's contact residues
+(\S\ref{sec:res-what}), we implement three ways to obtain it and compare them on that
+same scale.
+
+\paragraph{(1) Retrieval.}
+Find a pre-cutoff deposited structure whose sequence matches the target's weak-side
+chain and which contains a ligand, then transfer the set of residues contacting that
+ligand onto the target sequence. We evaluate the transferred patch used whole
+(\emph{flat}) and ranked by distance from the donor ligand and truncated at $k$.
+
+\paragraph{(2) A learned predictor.}
+Inputs are restricted to already-cached representations: $s$ (384), coarse
+$\mathrm{C}\beta$ geometry (7) and amino-acid one-hot (20). Because the metric is
+precision at $k$, the loss is a listwise softmax over one chain's residues; the model is
+a 122k-parameter MLP. No representation is recomputed.
+
+\paragraph{(3) A spatial-coherence filter.}
+A post-processing step applied to the predictor's output before it becomes a constraint.
+Anchor on the highest-ranked residue with a resolved coordinate, then walk the ranking
+and accept residues lying within $12$\,\AA{} of that anchor until a cap of $k$ is
+filled. The scan runs over the full ranked list rather than its top $k$, so a residue
+outside the radius is skipped and its slot is back-filled from deeper in the ranking.
+The radius matches the maximum error distance observed for retrieval ($13.4$\,\AA).
+
+\textbf{No ground-truth labels enter this filter.} It uses the predictor's own ranking
+and the fold geometry of the weak chain; \S\ref{sec:res-region} reports that geometry
+taken from the model's own unconstrained prediction, and \S\ref{app:corrections}
+records that an earlier version of this experiment took it from the deposited structure
+instead.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+The results form one chain: localise the failure (\S\ref{sec:res-where}), show that
+learning cannot reach it (\S\ref{sec:res-training}), narrow what is missing
+(\S\ref{sec:res-what}), attempt to supply it (\S\ref{sec:res-supply}), and finally show
+that the constraint requires something other than what we had been optimising
+(\S\ref{sec:res-region}).
+
+\subsection{The failure is in the representation, not the decoder}
+\label{sec:res-where}
+
+We stratified a pilot set of 208 predictions by the decoder's own fnat and applied the
+frozen probe to the cached $z$ of each.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc}
+\toprule
+decoder outcome & $n$ & decoder fnat & probe contact recall\\
+\midrule
+total failure (fnat $<0.10$) & \textbf{56} & 0.000 & \textbf{0.000}\\
+intermediate & 20 & 0.430 & 0.028\\
+success (fnat $\ge 0.49$) & 132 & 0.964 & \textbf{0.889}\\
+\bottomrule
+\end{tabular}}
+\caption{Where the failure lives. In \textbf{all 56} total failures the representation
+is already empty; where the representation is right the decoder gets it right. Control:
+residue pairs genuinely beyond $20$\,\AA{} receive $p(\text{close}) = 0.001$, so the
+probe is not calling everything close.}
+\label{tab:probe}
+\end{table}
+
+Table~\ref{tab:probe} settles the question in both directions. The failure row shows the
+representation is already wrong wherever the structure is; the success row shows a
+correct representation is decoded faithfully. \textbf{The decoder renders a wrong
+blueprint faithfully.}
+
+Two controls exclude alternative explanations. The median spread of DockQ across five
+diffusion samples is $0.016$, so this is not a sampling problem. And where the model
+places the ligand correctly, pocket residues match a burial- and identity-matched
+control at both rotamer and backbone level, while the same measurement detects a highly
+significant deficit ($p = 0.000$) in the stratum where placement is wrong --- a working
+positive control. Induced fit is therefore not the mechanism: a wrong pocket is a
+consequence of wrong placement, not its cause.
+
+\paragraph{The representation holds two channels that fail in opposite directions.}
+Reading two different blocks of the same matrix with the same probe --- $z_A$, the
+chain\,$\times$\,chain block (\emph{which regions touch}), and $z_B$, the
+protein\,$\times$\,ligand block (\emph{which residues touch the glue}):
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc}
+\toprule
+complex size & $n$ & $z_A$ (interface) & $z_B$ (pocket)\\
+\midrule
+$<400$ tokens & 44 & \textbf{0.919} & 0.677\\
+$400$--$800$  & 10 & 0.731 & 0.880\\
+$\ge800$      & 25 & \textbf{0.000} & \textbf{0.798}\\
+\bottomrule
+\end{tabular}}
+\caption{Opposite size dependence; the two channels correlate at Spearman $+0.41$ only.}
+\label{tab:channels}
+\end{table}
+
+Interface knowledge is a \emph{global} property and collapses with size; pocket
+knowledge is \emph{local} and survives. ``Large complexes are hard'' is therefore
+imprecise --- they are hard only in the global channel. And pocket knowledge alone is
+inert: 20 complexes with $z_B \ge 0.6$ but $z_A < 0.10$ identify pocket residues
+correctly yet place the glue a median $28.98$\,\AA{} away, with MG $0\,\%$ (against
+$1.82$\,\AA{} and $59\,\%$ for the 32 complexes with both channels above $0.6$). This
+yields an \emph{ordering constraint}: while the interface channel is dead, no
+pocket-side objective can be rewarded.
+
+\subsection{No learnable module on the representation closes the gap}
+\label{sec:res-training}
+
+We trained a gated residual adapter (one new Pairformer block, $3.07$\,M parameters)
+under distogram supervision, ligand supervision, a diffusion loss and a pocket loss, and
+separately a low-rank adaptation ($1.23$\,M) inside the frozen decoder. Every arm is
+negative.
+
+Depth is not the bottleneck: 1, 2 and 4 blocks are indistinguishable (dev inter-chain
+recall $0.7035$, $0.7123$, $0.7066$; the spread between depths equals the spread between
+seeds at one depth). The readout is already saturated: a linear probe trained on $z$
+never beats the frozen probe.
+
+\paragraph{A negative result about our own best number.}
+We replicated the low-rank axis that had produced our best benchmark score over three
+seeds. On the statistic checkpoint selection actually uses --- the best value along the
+curve --- that axis is \textbf{worse than its control in 3 of 3 seeds on both dev
+metrics} (inter-chain recall $-0.0079$ against a seed spread of $0.006$--$0.007$;
+diffusion loss $+0.0005$ against a seed spread of $0.0002$). We therefore retract that
+benchmark number as noise. \textbf{No trained axis is distinguishable from the frozen
+backbone on this benchmark.}
+
+This must not be read as ``no effect''. MGBench-88 has a minimum detectable effect of
+$+0.028$ DockQ while the observed paired mean effects lie between $+0.012$ and $+0.026$.
+These are \emph{underpowered nulls}, not absences, and maintaining that distinction is a
+premise of everything that follows.
+
+\paragraph{The conditioning path is essential and already correctly scaled.}
+Scaling the trunk-to-decoder pair bias by $\alpha$ collapses structure in both
+directions: at $\alpha = 0$ the median radius of gyration is $1.9$\,\AA{} with 20/20
+collapsed, at $\alpha = 1$ it is $31.7$\,\AA, and at $\alpha = 4$ it is $14.7$\,\AA{}
+with 15/20 collapsed. A globular protein of this size has $R_g \approx 34$\,\AA, so
+$\alpha = 1$ is correct. \textbf{The path is used in full and at the right strength; the
+deficit is in what the representation says.} This closes the entire family of
+interventions that amplify or reweight conditioning.
+
+\subsection{Repetition with confidence selection works without training}
+\label{sec:res-repeat}
+
+Repeated runs of an identical configuration solve different complexes
+(\S\ref{sec:res-seed}). Because the outcome distribution is \emph{bimodal} --- 75 of 88
+complexes sit below DockQ $0.1$ or above $0.8$ --- and the backbone's own
+\texttt{protein\_iptm} separates the modes at AUC $0.996$, repeating and selecting turns
+nondeterminism into gain. Over three runs of all 88 this reaches PPI
+$53/88\;(60.2\,\%)$ and MG $29/80\;(36.2\,\%)$ with no training, against a frozen
+template-free baseline of $44.3\,\%/30.0\,\%$.
+
+\paragraph{Two qualifications we state rather than omit.}
+First, \textbf{on PPI this procedure ties the best single run} ($53/88$ either way). The
+gain is that one cannot know in advance which run was the good one: the single-run range
+is $43$--$53$ and selection lands at its top by confidence rather than by luck. On MG the
+selector genuinely beats every single run ($29$ against $24, 26, 26$). Second, this
+configuration has \textbf{templates enabled} while the published AlphaFold3 numbers are
+template-free, so \textbf{the two are not directly comparable}; we report the columns
+separately throughout. We also note that \texttt{ligand\_iptm} is the worst
+discriminator (AUC $0.840$, remaining at $0.963$ on failures) and must not be used for
+selection.
+
+\subsection{The missing quantity is one chain's contact residues}
+\label{sec:res-what}
+
+The pair representation is one matrix, and its two pocket blocks \emph{share the ligand
+axis}. Since the glue is a single molecule, if residue $i$ of chain~A and residue $j$ of
+chain~B both contact it, they must lie within roughly ligand-diameter distance of each
+other. The dead interface block is therefore derivable in principle from the two live
+pocket blocks. We test that inference with ground-truth pockets on the 49 complexes the
+frozen model fails.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lcccc}
+\toprule
+condition & DockQ med. & PPI & MG & ligand RMSD\\
+\midrule
+no constraint & 0.032 & 2/47 & 4/45 & 23.1\,\AA\\
+\textbf{both chains} & \textbf{0.305} & \textbf{22/47} & \textbf{19/45} & \textbf{2.5\,\AA}\\
+one chain only & 0.048 & 11/47 & 12/45 & 9.3\,\AA\\
+3 true contact pairs & 0.504 & 24/47 & 19/45 & 2.8\,\AA\\
+\bottomrule
+\end{tabular}}
+\caption{Pocket-induced bridging. What produces the effect is not pocket information as
+such but the \emph{bridge} between the two chains: both $22 >$ one $11 >$ none $2$. The
+last row supplies the interface itself as an instrument ceiling; bridging reaches
+$92\,\%$ of it without ever looking at an inter-chain distance.}
+\label{tab:oracle}
+\end{table}
+
+\paragraph{The model's own prediction recovers nothing.}
+Substituting the frozen probe's own reading of the pocket blocks for ground truth gives
+a clean null (PPI $39 \rightarrow 39$ over all 88; $0/20$ on the family where the oracle
+gives $20/20$). The reason is measurable: the probe's per-chain top-3 pocket precision is
+a median of \textbf{$0.000$ on the weak side and $1.000$ on the strong side}, and on all
+20 complexes of the largest family it is exactly that. The channel that survived the
+size collapse knows \emph{only} the side the glue binds tightly.
+
+\paragraph{The weak side is the whole deficit.}
+Supplying the ground-truth \emph{weak} side alone, with the strong side left to the
+model, takes PPI from $0/20$ to $\mathbf{20/20}$ --- reproducing the both-chain oracle
+exactly. Supplying only the strong side --- using the model's own prediction, which is
+already accurate at precision $0.909$ and recall $0.828$ --- moves $2 \rightarrow 3$ of
+49, and $1/20$ against the oracle's $20/20$ on the largest family. \textbf{The strong-side
+pocket is redundant with what the model already has; the only new information is the weak
+side}, roughly 9 residues out of 840 in this family.
+
+\subsection{That quantity is an annotation, not a prediction target}
+\label{sec:res-supply}
+
+Across 20 complexes of one scaffold carrying 20 different glues, the weak-side patches
+are drawn from a union of 15 residues, 7 of which appear in \emph{all} twenty (median
+pairwise Jaccard $0.800$; leave-one-out top-3 precision $1.000$). \textbf{The site is a
+property of the scaffold protein, not of the compound.} That reclassifies the problem
+from prediction to retrieval.
+
+\paragraph{Retrieval works but rests on a single deposited entry.}
+Twenty-one pre-cutoff donors exist for that chain and \emph{all} match it at identity
+$1.000$, yet only \textbf{one} has its ligand on the relevant face; the rest bind other
+subunits or carry only ions. Coverage statistics over the PDB are therefore actively
+misleading for this purpose.
+
+\paragraph{A learned predictor, and a corrected verdict.}
+Under strict separation the predictor reaches top-3 precision $0.333 \pm 0.081$ against a
+random floor of $0.044$ on the 49 benchmark failures. Decomposing the feature sources
+shows signal exists only in the co-folding model's own learned representation: an MSA
+profile alone gives $0.051$ and coarse geometry alone $0.041$, both at chance. The site
+is invisible to conservation and to concavity.
+
+Our earlier reading of the novel-protein stratum does not survive a larger sample. That
+verdict rested on \textbf{six} proteins ($0.148 \pm 0.222$, a spread exceeding the mean,
+which is not a null but an absence of measurement). Evaluating the same checkpoint on
+\textbf{52} genuinely novel proteins (identity $<0.50$ to the actual training pool) from
+an unseen post-cutoff set gives top-3 precision $0.769$ at $\mathbf{6.1\times}$ its
+random floor; the leaked stratum ($\ge 0.90$, $n = 22$) sits at $8.6\times$, so this is
+not leakage. \textbf{The predictor does carry cross-protein signal.}
+The two sets have random floors of $0.127$ and $0.041$ --- a factor of three --- so
+absolute precisions are \emph{not} comparable between them and only the lift over floor
+is.
+
+\paragraph{Leakage, quantified.}
+A first pass gave top-3 precision $1.000$ on the largest family, and it was leakage: the
+very deposited entry retrieval depends on was in the training pool as a different
+construct, and 119 rows carried benchmark PDB identifiers. Under the strict rule the
+leak is worth $+0.23$ precision.
+
+\subsection{The constraint communicates a region, not a residue set}
+\label{sec:res-region}
+
+Every supply attempt above optimised \emph{residue-level precision}. We test that premise
+directly. A sweep corrupting a known-good pocket to controlled precision across three
+constraint forms \emph{saturated}: all twelve cells scored $18$--$20/20$. To find the
+boundary we then supplied one correct residue ($19/20$), two ($20/20$), and
+\textbf{none at all} --- nine wrong residues placed $8$--$20$\,\AA{} from the true site.
+That arm scored \textbf{$17/20$}. Its refutation condition had been written into the
+script before the run and it fired.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lcc}
+\toprule
+supplier & max listed distance & outcome\\
+\midrule
+retrieval, flat & 13.4\,\AA & 20/22\\
+predictor, top-1 & 10.6\,\AA & 18/22\\
+zero correct residues & 20\,\AA & 17/20\\
+predictor, top-9 & 40.6\,\AA & \textbf{5/22}\\
+frozen probe, top-9 & 52.4\,\AA & \textbf{0/20}\\
+\bottomrule
+\end{tabular}}
+\caption{Outcome orders monotonically by the distance of the \emph{furthest} listed
+residue, and not by precision or recall.}
+\label{tab:region}
+\end{table}
+
+Table~\ref{tab:region} gives the mechanism. A conjunctive proximity constraint asserts
+that the ligand is near \emph{every} listed residue; listing two residues $40$\,\AA{}
+apart therefore demands a geometrically unsatisfiable configuration and the whole
+constraint goes inert. Conversely a list clustered within roughly $20$\,\AA{} of the true
+site steers the assembly to the right face even when it contains no true contact at all.
+\textbf{The useful content of the constraint is which face, not which residues.}
+
+This also re-explains the earlier null: the model's own prediction was inert not because
+its precision was low but because the probe pointed at the \emph{wrong face}, a median
+$40$\,\AA{} away. And it means residue-level top-$k$ precision was the wrong objective
+for the entire supply programme.
+
+\paragraph{The diagnosis yields a prescription.}
+Passing the predictor's output through the spatial-coherence filter of
+\S\ref{sec:suppliers} requires no ground-truth labels and no further training.
+
+\begin{table*}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc c}
+\toprule
+ & \multicolumn{3}{c}{family-supported stratum ($n=20$)} & novel stratum ($n=2$)\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-5}
+supplier & PPI (3 seeds) & MG & DockQ med.$^\dagger$ & PPI\\
+\midrule
+retrieval, top-3        & 20/20/19 & 13/12/9  & 0.730 & 0/2\\
+\textbf{retrieval, flat}& \textbf{20/20/20} & 16/15/15 & 0.769 & 0/2\\
+predictor, top-3        & 19/19/18 & 10/11/10 & 0.752 & 0/2\\
+predictor, top-9        & \ \,8/\ \,5/\ \,5 & 0/1/1 & 0.450 & 0/2\\
+\textbf{predictor $+$ locality filter} & \textbf{20/20/20} & 14/13/13 & 0.765 & 0/2\\
+\midrule
+\textbf{ground-truth weak side (ceiling)} & \textbf{20/20}/--- & 13/14/--- & --- & not run\\
+\bottomrule
+\end{tabular}}
+\caption{Supplier comparison over diffusion seeds $7/8/17$. $^\dagger$DockQ medians are
+from seed 17. The 22 complexes are \textbf{not one population}: 20 have sequence identity
+$1.000$ to the training pool and 2 have $0.273$. \textbf{Every supplier fails completely
+on the novel two in every seed} (DockQ $0.007$), so we report the strata separately
+rather than as ``$20/22$''.}
+\label{tab:suppliers}
+\end{table*}
+
+Table~\ref{tab:suppliers} carries three readings. First, the filter restores a failing
+predictor ($5/20$) to \textbf{$20/20$ on the family-supported stratum, identical to the
+ground-truth oracle}, while its residue-level precision is \emph{unchanged} at $0.333$ ---
+accuracy was never the bottleneck; the ranking mixing neighbourhoods was. Second, the
+loss from the unfiltered top-9 is a median DockQ of $0.765 \rightarrow 0.450$, i.e.
+$-0.315$, and because that crosses the $0.49$ success threshold the \emph{count} falls
+$20/20 \rightarrow 5/20$; reporting only counts would overstate it as a collapse. Third,
+\textbf{every supplier fails on the two novel complexes} --- retrieval has no donor
+touching that face even across 71 homologs, and the predictor has no signal there. A
+filter cannot manufacture a signal that is absent.
+
+\paragraph{The filter uses no ground-truth labels.}
+The version reported above computed its distances from deposited coordinates. Rebuilding
+it from the model's \emph{own unconstrained prediction} selects an identical residue set
+in \textbf{19 of 22} complexes (median Jaccard $1.000$, minimum $0.800$), at the same
+median count and precision. \S\ref{app:corrections} records how this was found.
+
+\subsection{The constraint repairs the interface channel, and does so without correct residues}
+\label{sec:res-mech}
+
+Everything above infers the mechanism from outcomes. The constraint is encoded as a
+token-pair feature added to the initial pair representation, so it should change $z$
+itself --- but we had not measured that. We therefore recomputed the trunk with the
+constraint applied and read the frozen probe on the resulting $z$, on the 20 complexes
+of the largest failure family.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc}
+\toprule
+condition & $z_A$ median & $z_A<0.02$ & $z_B$ median\\
+\midrule
+no constraint & \textbf{0.000} & \textbf{20/20} & 0.815\\
+ground-truth weak side & \textbf{0.640} & 0/20 & 0.865\\
+\textbf{zero correct residues} & \textbf{0.363} & 0/20 & 0.763\\
+\bottomrule
+\end{tabular}}
+\caption{The constraint restores the dead interface channel. All 20 complexes leave the
+``empty'' state, and a constraint containing no true contact still recovers more than
+half of what ground truth recovers. The pocket channel, already alive, is essentially
+unchanged.}
+\label{tab:mech}
+\end{table}
+
+Table~\ref{tab:mech} places this on the same axis as the template result reported earlier
+($z_A$ recall $0.000 \rightarrow 0.780$): both interventions act by repairing the same
+channel. The second row is the stronger one. \textbf{A constraint listing no true contact
+at all still lifts the interface channel from dead to $0.363$}, which is the region claim
+of \S\ref{sec:res-region} confirmed at the level of the representation rather than
+inferred from structural outcome.
+
+\subsection{Supplying the quantity rescues only a minority of failures}
+\label{sec:res-scope}
+
+The results so far were obtained on one benchmark, and the supply arms on one protein
+family. We therefore repeated the design on a set the backbone has never seen: 133
+post-cutoff glue ternary complexes over 93 depositions, of which 77 satisfy the
+eligibility conditions of the arm construction. Unconstrained, $27/77$ succeed; the
+remaining \textbf{50 complexes over 37 depositions} are the arm targets. Weak and strong
+sides are determined per complex by contact count rather than by chain order, and every
+constraint was verified against the deposited structure after sequence alignment
+($50/50$ residue sets correct).
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc}
+\toprule
+arm & PPI per seed & mean & spread\\
+\midrule
+ground truth, \textbf{both} chains & 5/50\phantom{ (s17)} & --- & 1 seed\\
+ground truth, weak side & 3 / 5 / 5 & 4.3 & 2\\
+1 correct residue & 4 / 7 / 4 & 5.0 & 3\\
+2 correct residues & 6 / 8 / 3 & 5.7 & 5\\
+\textbf{zero correct, $8$--$20$\,\AA} & 5 / 8 / 8 & \textbf{7.0} & 3\\
+\textbf{zero correct, $25$--$40$\,\AA} & \textbf{0 / 0 / 0} & \textbf{0.0} & \textbf{0}\\
+\bottomrule
+\end{tabular}}
+\caption{Fifty unseen complexes, three diffusion seeds. The region behaviour persists:
+near-shell noise is indistinguishable from ground truth and far-shell noise is dead in
+every seed. What does not persist is the magnitude --- the ceiling itself sits at $5/50$.}
+\label{tab:scope}
+\end{table}
+
+Table~\ref{tab:scope} separates two claims that our earlier results conflated.
+
+\textbf{What the constraint communicates generalises.} Listing nine residues that contact
+nothing but lie $8$--$20$\,\AA{} from the true site ($7.0$) is indistinguishable from
+listing the true contacts of the weak side ($4.3$) or of both chains ($5$), while moving
+the same nine residues to a $25$--$40$\,\AA{} shell gives \textbf{$0/40$ in all three
+seeds}. Residue identity does not matter; the neighbourhood does. This is the same
+ordering reported in \S\ref{sec:res-region}, now on a disjoint and unseen set.
+
+\textbf{That supplying it repairs the structure does not generalise.} Ground-truth
+pockets on \emph{both} chains reach $5/50$, against $22/47$ on the benchmark failures and
+$20/20$ on the family where the supply route was developed. We eliminated the obvious
+explanations. The constraint residues are correct ($50/50$ verified independently). The
+stratification that separated oracle-fixable from resistant complexes on the benchmark
+does not transfer ($0/13$ and $3/37$ in its two strata). These complexes are
+\emph{smaller} (median 433 tokens against 1{,}215) yet their interface channel is equally
+dead ($z_A$ median $0.063$, $40\,\%$ below $0.02$) while the pocket channel is alive
+($z_B$ $0.828$) --- the regime the bridging mechanism was designed for. And the individual
+folds are \emph{more} accurate than in the family where supply works: worst-chain RMSD
+median $1.81$\,\AA{} against $3.15$\,\AA, with both chains above $80\,\%$ of residues
+within $5$\,\AA{} in $44$ of $50$ complexes. The deficit is therefore neither the fold nor
+the pocket knowledge as we had characterised it.
+
+One measured difference remains. The family where supply works is extremely asymmetric
+--- 9 weak-side contacts against 28, on a chain of 840 residues --- whereas the unseen set
+is close to symmetric (median weak/strong contact ratio $0.70$). Under that reading,
+``fill the weak side'' works only where there is a strong side the model already knows;
+where both sides contribute comparably, filling one leaves the other empty and no bridge
+forms. The asymmetric subgroup here is too small ($n=6$, $1/6$) to establish this, and we
+report it as the surviving hypothesis rather than as a result.
+
+\subsection{Inference variance is seed variance, and the headline replicates}
+\label{sec:res-seed}
+
+Three runs of an identical configuration solve 6, 4 and 2 of 20 complexes, but
+\emph{different} complexes each time. We first explained this by batch composition and
+padding changing reduction order; two runs with byte-identical shard composition
+nonetheless diverged, refuting that. Fixing the diffusion seed reproduces verdicts
+(protein RMSD after superposition $0.15$--$0.97$\,\AA, $\Delta$DockQ $\le 0.007$), and
+changing only the seed flips PPI from $2/4$ to $0/4$ on four complexes.
+\textbf{The variance is the diffusion seed.}
+
+This corrects one of our own earlier statements. The observation that two samples within
+a run agree to $|\Delta\mathrm{DockQ}|\,0.006$ was DockQ saturating at the floor because
+both were equally wrong; measured in \AA{} the two samples of one run differ by a median
+of $3.57$\,\AA{} in ligand position. Run repetition and sample repetition therefore share
+one variance source, and the latter is cheaper.
+
+\paragraph{Applying the protocol to our own headline table.}
+We re-ran the supplier comparison of \S\ref{sec:res-region} over three seeds with the
+decision rules fixed before the new numbers existed (\S\ref{app:prereg}).
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{llccc}
+\toprule
+ & quantity & per-seed margin & mean & verdict\\
+\midrule
+H1 & loc9 $-$ pred top-9 & $+12,+15,+15$ & $+14.0$ & \textbf{PASS}\\
+H2 & pred top-3 $-$ top-9 & $+11,+14,+13$ & $+12.7$ & \textbf{PASS}\\
+H3 & retr.\ flat $-$ top-3 (MG) & $+3,+3,+6$ & $+4.0$ & \textbf{PASS}\\
+H4 & loc9 $-$ ceiling (common 20) & $\ \ 0,\ \ 0$ & $\ \ 0.0$ & \textbf{PASS}\\
+\bottomrule
+\end{tabular}}
+\caption{Pre-registered verdicts. Margins are counts of complexes on the PPI axis except
+H3, which is MG. Seed spread is 3 for H1--H3 and 0 for H4.}
+\label{tab:seedrep}
+\end{table}
+
+Three points. \textbf{H4 closes a denominator problem}: comparing the filter to the
+ceiling requires both arms on the same complexes, and the ceiling arm had never been run
+on the two novel complexes. Restricted to the common 20 the two arms are
+\emph{identical} at $20/20$ in every seed. \textbf{H3 passes exactly at its threshold} ---
+the pass condition was a mean of $\ge +4$ and the observed mean is $+4.0$; the $+6$
+appears only in the originally reported seed while both new seeds give $+3$, so the flat
+patch's MG advantage is real but smaller than a single seed suggested. And for the same
+reason \textbf{the interface-axis version of that claim does not hold}: its margins are
+$+1, 0, 0$, which we had pre-declared as noise.
+
+Seed spread is itself worth reporting: arms at the ceiling (retrieval flat, the filter,
+the oracle) have spread $0$ on PPI, whereas the failing arm has spread $3$ and MG spreads
+reach $4$. \textbf{Structural metrics in this regime are stable in the success region and
+unstable at the boundary, so single-seed comparisons are unreliable exactly where they
+matter.}
+
+\subsection{Input composition repairs only the freedom it governs}
+\label{sec:res-cofactor}
+
+From here we address the residual failures: the complexes a ground-truth pocket on
+\emph{both} chains does not rescue. Of the 49 frozen failures on MGBench-88, pocket
+bridging recovers 23 and leaves 26. Stratifying those 26, more than half ($15/26$) are a
+single system --- a molecular glue joining KRAS and CypA --- and \textbf{all fifteen are
+missing the KRAS nucleotide from the input}. The deposited KRAS carries GNP (a GTP
+analogue) or GDP, and the switch regions that nucleotide governs are precisely the glue
+interface. Across the benchmark, complexes whose deposition holds two or more bound
+heteroatomic species are $16/26$ among the unrescued and $3/23$ among the rescued.
+
+Restoring the missing cofactor repairs \emph{exactly the freedom it governs}. Measuring
+per region after superposing the whole chain, switch~I falls from $3.69$ to $0.84$\,\AA{}
+in all three seeds while the core, which should be indifferent, moves only $0.68 \to
+0.61$\,\AA. Because the control region does not move, this is a local correction rather
+than a general improvement. The cofactor seats itself at the P-loop with no constraint at
+all ($15/15$, median $0.3$\,\AA{} from the deposited position), so the supply requirement
+is effectively nil: a three-line rule that searches the sequence for the P-loop consensus
+\texttt{G.\{4\}GK[ST]} reproduces the oracle's correction (switch~I $0.89$ vs
+$0.84$\,\AA).
+
+\textbf{Yet no structure is recovered} (PPI $0/15$ in every seed; pre-registered branch
+three fires). Switch~II, the loop that forms the glue interface, barely moves
+($3.57 \to 3.00$\,\AA) because its conformation is set by the assembly that never forms,
+not by the nucleotide. Composition is a channel that looks necessary and is not
+sufficient; the residual deficit is not the conformational state but \textbf{the relative
+placement of the two proteins}.
+
+\subsection{The contact channel can be enforced, and complements the pocket channel}
+\label{sec:res-contact}
+
+The deficit the previous section leaves is placement --- and a pocket constraint cannot
+specify placement in principle, because it is invariant to a rigid motion that carries
+the ligand along. Measured directly, the pocket constraint's \emph{satisfaction rate} on
+the residual failures is $0.91$, the same as on the rescued group ($0.93$). The
+constraint is obeyed; it is \textbf{degenerate}. Ground-truth contact pairs, by contrast,
+have satisfaction $0.00$: pairs ordered to within $6$\,\AA{} end up a median $18.4$\,\AA{}
+apart. That channel is simply not obeyed.
+
+The reason is implementation. A contact constraint becomes a member of the diffusion
+potential only when \texttt{force} is true; by default it enters as pair-representation
+conditioning and receives no force at all. But enabling \texttt{force} was not enough ---
+instrumented, the potential runs correctly (212 atom pairs, 3 union groups) and the pair
+distance moves only $18.4 \to 17.1$\,\AA. Relaxing the threshold from $6$ to $8$\,\AA{}
+changes nothing, and inter-chain clash counts and per-chain fold quality are both
+unchanged, so \emph{this failure is insufficient force, not damage from excessive force}.
+
+Two things work: the \textbf{number of pairs} ($3 \to 20$: PPI $2 \to 7$) and
+\textbf{sampler strengthening} via particle resampling, which lifts the entire resistant
+family from $0.03$ to $0.10$--$0.26$ without crossing the decision threshold. They are
+complementary, and adding the pocket constraint gives Table~\ref{tab:contact-arms}.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{llccc}
+\toprule
+arm & content & PPI(/22) & DockQ & ligand(\AA)\\
+\midrule
+unconstrained & --- & $1$ & $0.034$ & $15.8$\\
+pocket & GT pocket, both chains & $0$ & $0.046$ & $\mathbf{10.8}$\\
+3 contacts & GT, 3 pairs & $2$ & $0.036$ & $15.9$\\
+\textit{control} & sampler only, no constraint & $0.7$ & $0.036$ & $15.4$\\
+20 contacts & enforced & $5.7$ & $0.147$ & $14.6$\\
+pocket + 20 & & $8.0$ & $0.356$ & $8.4$\\
+\textbf{all} & pocket + 20 + sampler & $\mathbf{12.3}$ & $\mathbf{0.556}$ & $\mathbf{7.2}$\\
+\bottomrule
+\end{tabular}}
+\caption{The contact channel on the 22 residual failures. Values are means over seeds
+17/7/8; the best arm reads $13/12/12$, a spread of $1$. No weight is updated.}
+\label{tab:contact-arms}
+\end{table}
+
+Two points deserve emphasis. First, \textbf{the control is what makes the conclusion
+admissible}: enabling the same sampler strengthening with no constraint whatsoever gives
+$1/1/0$ across seeds, indistinguishable from the unconstrained baseline. The gain is
+therefore information carried by the contact channel, not a generic physical benefit of
+the sampler. Second, \textbf{the two channels carry different degrees of freedom}. The
+pocket alone pulls the ligand from $15.8$ to $10.8$\,\AA{} while the interface stays at
+$0/22$; contacts alone build the interface ($7/22$) while the ligand stays at
+$14.7$\,\AA. Only together do both move.
+
+We state the limits plainly. The MG metric --- ligand RMSD below $2$\,\AA{} --- is pinned
+at $4/22$ in \emph{every} arm: the interface forms but the glue itself does not find its
+seat. And twenty contact pairs is a strong oracle, effectively disclosing the interface.
+What this section establishes is that \emph{the channel can carry the deficit}; what a
+supplier must actually satisfy is answered by the controlled degradation that follows.
+
+\subsection{Location travels as a region; orientation does not}
+\label{sec:res-orient}
+
+Our conclusion about the pocket channel was \S\ref{sec:res-region}: the constraint
+communicates a region rather than a residue set, and a constraint containing no true
+contact still scores $17/20$. Whether that is a property of \emph{that one instrument} or
+of \emph{the conditioning interface itself} can only be settled by repeating the
+manipulation on a second channel. Holding the best configuration of the previous section
+fixed, we perturb only the contact pairs, along three axes, over three seeds.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{llcc}
+\toprule
+axis & arm & PPI(/22) & DockQ\\
+\midrule
+\multirow{3}{*}{count}
+ & GT, $6$ pairs & $8.0$ & $0.311$\\
+ & GT, $10$ pairs & $11.3$ & $0.497$\\
+ & GT, $20$ pairs & $\mathbf{13.0}$ & $0.581$\\
+\midrule
+dispersion & same $6$ pairs, clustered & $6.0$ & $0.232$\\
+\midrule
+\multirow{3}{*}{accuracy}
+ & displaced $5$--$10$\,\AA{} & $5.0$ & $0.255$\\
+ & \textbf{displaced $10$--$20$\,\AA{}} (zero true) & $\mathbf{0.7}$ & $0.064$\\
+ & displaced $25$--$40$\,\AA{} & $2.0$ & $0.018$\\
+\midrule
+source & the model's own $20$ pairs & $0.3$ & $0.042$\\
+\bottomrule
+\end{tabular}}
+\caption{What the contact channel requires of a supplier. Values are means over three
+seeds; the $20$-pair arm reads $13/13/13$, a spread of $0$. The unconstrained baseline is
+$1$. Dispersed sets are chosen by farthest-point sampling, and the same routine selects
+the source arm's pairs, so the difference between them is the information source rather
+than the selection rule.}
+\label{tab:supplier-req}
+\end{table}
+
+\textbf{The region law does not transfer.} Displacing both residues of each pair within
+their own chains by $10$--$20$\,\AA, leaving no true contact at all, takes PPI from $13.0$
+to $0.7$ --- five percent of the ground-truth arm --- where the comparable manipulation on
+the pocket channel preserved $17/20$. Nor is the decay graceful: a $5$--$10$\,\AA{}
+displacement already costs $62\%$. The collapse reads $1/1/0$ across seeds.
+
+The contrast is mechanistically forced. A pocket constraint is a \emph{one-sided
+positional} claim --- the ligand is near here --- and position admits a regional
+approximation. A contact constraint is a \emph{pairwise directional} claim --- these two
+residues touch --- and changing which residues they are changes the relative orientation
+being asserted. \textbf{Location can be communicated as a region; orientation cannot.}
+
+We perturbed residue \emph{identity}, not the distance threshold; relaxing the threshold
+from $6$ to $8$\,\AA{} was separately measured as inert in \S\ref{sec:res-contact}. A
+supplier that names residues but constrains distance loosely --- cross-linking mass
+spectrometry, whose Lys--Lys restraints span $10$--$25$\,\AA{} --- is therefore not
+affected by this result, and is in fact shaped to fit this channel.
+
+The other two axes relax the requirement. \textbf{Count saturates at ten pairs}, reaching
+$87\%$ of the twenty-pair result, so the full interface need not be disclosed.
+\textbf{Dispersion is real but small}: at equal count, the dispersed set leads the
+clustered one by $+2.0$, with the sign consistent across all three seeds.
+
+Finally, \textbf{the source control pins where the gain comes from}. Taking twenty
+interface residue pairs from the model's \emph{own} unconstrained prediction, selected by
+the same routine, and feeding them back yields $0.3/22$ --- below the unconstrained
+baseline --- with enforcement and sampler strengthening both enabled. Paired with the
+constraint-free control of \S\ref{sec:res-contact}, this establishes from two directions
+that the gain is neither the \emph{act} of constraining nor the sampler's physics, but
+\textbf{information entering from outside the model}.
+
+\subsection{Compound discrimination is a separate axis, and conditioning does not move it}
+\label{sec:res-triage}
+
+Every measurement so far concerns \emph{structural accuracy given the correct ligand}.
+The setting where such a pipeline would actually be used --- hit triage --- asks something
+else: with the protein pair fixed, \textbf{which of many compounds forms the ternary
+complex}. We have never measured that axis, so we measure it last.
+
+The decisive design point is that conditioning must not depend on the compound. Negatives
+have no ground-truth structure, so compound-specific conditioning would make the
+comparison meaningless. We therefore derive the conditioning \textbf{once per protein
+pair}, from a \emph{different} deposited structure of that same pair, and apply it
+identically to every compound tested on it. This matches the real screening situation and
+directly tests the claim of \S\ref{sec:res-supply} that the patch is a property of the
+protein pair rather than of the glue. The set is $16$ post-cutoff protein pairs; positives
+are $30$ other glues actually crystallised with the same pair, and negatives are $30$
+cross-paired compounds --- real glues taken from a \emph{different} pair. Only
+ground-truth-free scores are used.
+
+\begin{table}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lcc}
+\toprule
+score & unconstrained & conditioned\\
+\midrule
+\textbf{\texttt{ligand\_iptm}} & $\mathbf{0.646}$ $[0.529,0.753]$ & $0.699$ $[0.583,0.823]$\\
+\texttt{protein\_iptm} \emph{(control)} & $0.511$ & $0.524$\\
+bridging & $0.533$ & $0.500$\\
+interface contacts & $0.379$ & $0.518$\\
+\bottomrule
+\end{tabular}}
+\caption{Discrimination AUC, true partner versus cross-paired compound. Intervals are
+$95\%$ from a $2{,}000$-fold bootstrap resampling families. Chance is $0.5$.}
+\label{tab:triage}
+\end{table}
+
+\textbf{The frozen model already discriminates, weakly.} With no training and no ground
+truth, \texttt{ligand\_iptm} alone reaches AUC $0.646$ with an interval excluding chance.
+That \texttt{protein\_iptm} sits at chance is the internal control: positives and negatives
+share the protein pair and so cannot be told apart from the protein side, and they are
+not. Nor is this a molecular-size artefact --- positives and negatives have the same
+median heavy-atom count ($24$), and among $66$ within-family pairs matched to within
+$20$ heavy atoms the true partner still wins $49$ times.
+
+\textbf{But conditioning does not move this axis.} The AUC difference is $+0.053$ with an
+interval $[-0.109,0.217]$ spanning zero, and on size-matched pairs it moves the wrong way
+($0.742\to0.621$). Moreover the structural signals --- bridging and interface contact
+count --- sit at chance in both arms, so \textbf{selecting compounds by ``which one yields
+a better structure'' does not work.}
+
+\textbf{The two axes come apart.} Conditioning repairs structure (\S\ref{sec:res-contact},
+$1\to12.3$) and leaves compound discrimination untouched; whatever ranking signal exists
+already lives in the ligand confidence, independent of conditioning.
+
+This is a pilot. No activity labels exist, so the negatives are ``glues of another pair''
+rather than ``inactives'', and a cross-paired glue may incidentally bind, which puts noise
+in the label. $n=30$ versus $30$, one seed. The task is also \emph{easier} than real
+triage --- separating unrelated chemotypes rather than close analogues --- so $0.646$
+should be read as an optimistic figure.
+
+% =====================================================================
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+\paragraph{Implications for constraint interfaces.}
+The most transferable conclusion here is not about molecular glues but about the
+constraint interface. A conjunctive proximity constraint is not a soft hint; it is a
+geometric assertion, and its failure mode is not graceful degradation with precision but
+destruction by a single distant member. Any system injecting predicted \emph{proximity}
+constraints into a co-folding model inherits this property and should therefore be
+evaluated on the \textbf{spatial coherence} of what it injects. The reporting quantity we
+propose is a single number --- how far the furthest listed residue lies from the rest ---
+which is trivial to compute and, to our knowledge, has not been tracked.
+
+\textbf{We bound this conclusion ourselves.} Applying the same control to a second
+channel reverses it (\S\ref{sec:res-orient}): displacing the residues of a contact pair by
+$10$--$20$\,\AA{} collapses performance to five percent of the ground-truth arm. What a
+region suffices for is \emph{proximity} constraints, not the conditioning interface in
+general. The rule that emerges is a division: \textbf{channels that assert location are
+served by region-level suppliers, whereas channels that assert orientation demand
+residue-level ones}. The distinction is directly actionable for supplier design ---
+experiments that measure surface protection (hydrogen--deuterium exchange) serve the
+former, and experiments that name specific residues (cross-linking mass spectrometry)
+serve the latter.
+
+\paragraph{Implications for hit-triage pipelines.}
+The point at which these results touch practice is hit triage, where the E3 and the target
+are \emph{fixed} and only the compound varies. Two of our findings apply directly. First,
+the information conditioning needs is a property of the \textbf{protein pair}, not of the
+compound (\S\ref{sec:res-supply}), so it can be sourced once from a single deposited
+structure and reused across a library: \textbf{the cost of conditioning divides by the
+number of compounds}. Second, that conditioning does change the outcome --- $1/22 \to
+12.3/22$ on the hardest stratum, with no weight updated. If the goal is to \emph{obtain
+structures}, this route is economical at library scale.
+
+\textbf{If the goal is to rank, our result is negative.} Carrying the same conditioning
+over to compound discrimination erases the benefit (\S\ref{sec:res-triage}, $\Delta$AUC
+$+0.053$ with an interval spanning zero). The ranking signal that does exist lives in the
+ligand confidence, is independent of conditioning, and at $0.646$ is too weak to triage
+on. Because the structural signals sit at chance, the natural strategy --- prefer the
+compound that yields the better structure --- does not currently hold. This is consistent
+with our own measurements: the MG metric stayed pinned at $4/22$ across every conditioning
+arm. \textbf{Conditioning solves the structure problem, not the compound problem.}
+
+\paragraph{Why residue-level precision was the wrong objective.}
+We designed an entire supply programme against top-$k$ precision and used gaps measured
+on that scale to judge the route difficult. The controlled experiment showed the
+requirement itself did not exist in that form. The error is structural rather than
+accidental: residue-level metrics are cheap, differentiable and standard, but they were
+not the invariant the downstream consumer required. That mismatch between proxy and
+objective can exist in any work that conditions a structure generator on predicted
+quantities.
+
+\paragraph{Limitations.}
+\begin{enumerate}\itemsep2pt
+\item \textbf{One protein carries the supplier comparison, and \S\ref{sec:res-scope}
+      measures the cost of that.} Twenty of the 22 complexes are constructs of one
+      scaffold and retrieval depends on a single deposited entry. On 50 unseen complexes
+      the same supply route reaches only $5/50$ even with ground-truth pockets on both
+      chains. The supplier results should therefore be read as reaching the ceiling
+      within a subclass of failures, and we do not know how large that subclass is in
+      general --- only that it is small in the unseen set we could construct.
+\item \textbf{We cannot yet say what defines that subclass.} Fold quality, complex size,
+      channel state and the benchmark's own stratification all fail to separate the
+      cases where supply works from those where it does not. Interface asymmetry is the
+      surviving hypothesis and is supported by $n=6$.
+\item \textbf{Benchmark power.} MGBench-88 comprises 40 protein-pair systems rather than
+      88 independent complexes, two of which supply half the rows (row-weighted median
+      DockQ $0.508$ against system-weighted $0.298$), and its minimum detectable effect
+      of $+0.028$ exceeds effect sizes commonly reported in this area. Expanding the
+      evaluation set is a precondition rather than an option.
+\item \textbf{A resistant family --- now narrowed.} Fifteen complexes resisted templates,
+      MSA source, pairing, size \emph{and} the ground-truth pocket bridge ($0/22$).
+      \S\ref{sec:res-contact} recovers most of them through a different channel, leaving
+      three (9BGH, 9BHQ, 9BI1). But recovery required roughly ten ground-truth contact
+      pairs at residue-level accuracy (\S\ref{sec:res-orient}), so no \emph{practical}
+      supplier for this stratum exists yet.
+\item \textbf{No functional endpoint.} We report structural metrics only. Whether
+      structural improvement propagates to binding or degradation potency is not measured.
+\item \textbf{Domain shift is entangled with protein novelty} in the predictor
+      evaluation, and this experiment cannot separate them.
+\end{enumerate}
+
+\paragraph{The fragility of the measurements themselves.}
+Four silent numerical failures in this work each produced \emph{exactly the value our
+preferred hypothesis predicted}: a swallowed exception read as a clean biological
+negative; NaN coordinates placing a geometric control precisely at the random floor; a
+metric saturating at the floor read as agreement between samples; and a diagnostic
+counter describing an operation the code was not performing. Conversely, two
+pre-registered falsification conditions fired against us, and one of them forced the
+reinterpretation in \S\ref{sec:res-region}. \S\ref{app:corrections} lists all of them.
+The rule we adopted is one line: \textbf{when a negative control returns the number your
+hypothesis predicts, verify that it failed for the reason you think.}
+
+% =====================================================================
+\section{Conclusion and future work}
+\label{sec:conclusion}
+
+On the benchmark family where the supply route works, the failure of a frozen co-folding
+model on molecular glue ternary complexes reduces to one chain's roughly nine
+glue-contact residues. That quantity is a property of the scaffold protein rather than of
+the compound, so it is obtainable from the structural record wherever the record contains
+that protein with a ligand on the right face.
+
+Two claims must be kept apart, and separating them is a result in itself. \emph{What the
+constraint requires} is a $\sim$$20$\,\AA{} region rather than a residue set; this holds
+on the benchmark, on 50 unseen complexes, and --- measured directly on the representation
+--- at the level of the interface channel the constraint repairs. \emph{Whether supplying
+that region repairs the structure} is a separate and much narrower claim: on unseen
+complexes, ground-truth pockets on both chains rescue $5$ of $50$. The mechanism by which
+a constraint acts generalises; the sufficiency of the missing quantity does not.
+
+Read at the level of the programme rather than of the instrument, this is a proof of
+concept for a thesis we think is the more useful one. A frozen co-folding model can be
+improved substantially without touching a weight, and the binding question is not how
+hard to push each conditioning channel but \emph{what each one requires of its supplier}.
+For the pocket constraint that requirement turned out not to be the quantity anyone
+would have optimised. We then characterised three further channels on exactly the place
+that recommends itself --- the failures a correct pocket cannot repair. Input composition
+repairs only the freedom it governs and rescues nothing; contact constraints, once
+enforced and combined with the pocket, take that stratum from $1/22$ to $12.3/22$ with no
+weight updated; and the region law that made the pocket channel cheap to supply does
+\emph{not} carry over to them. The resulting table of requirements is the deliverable:
+\textbf{channels that assert location are served at region resolution, channels that
+assert orientation need residue resolution but only about ten pairs, and neither
+requirement is what a supplier would have guessed}.
+
+The programme also has a boundary we measured rather than assumed. Conditioning repairs
+structures; it does not rank compounds (\S\ref{sec:res-triage}). For hit triage this means
+the conditioning cost amortises across a library --- the information is a property of the
+protein pair --- but the ranking itself must come from somewhere else.
+
+The practical recommendations are specific and are not the ones we expected to write.
+(i) Where a donor exists, \textbf{retrieve rather than predict}, and use the retrieved
+patch whole rather than its ranked head. (ii) \textbf{Do not expand a predicted patch
+without a spatial-coherence filter} --- unfiltered expansion costs $-0.315$ DockQ, while
+the filtered version matches the ground-truth oracle on the family-supported stratum.
+(iii) Report the \textbf{spatial spread} of a supplied constraint rather than its
+precision. (iv) \textbf{Name the deposited entry a result depends on}; ours depends on one.
+
+\paragraph{Future work.}
+\begin{enumerate}\itemsep2pt
+\item \textbf{A region classifier.} The target is not a residue set but ``which
+      $\sim$$20$\,\AA{} neighbourhood of this chain does the glue touch''. This is an
+      easier learning problem, and the value function and label-free filter already exist.
+\item \textbf{Bracketing the permissible region size.} Twenty \AA{} works and forty does
+      not; the interval between has not been measured and sets the specification for (1).
+\item \textbf{A practical supplier for the contact channel.} \S\ref{sec:res-contact} shows
+      the channel can carry the deficit and \S\ref{sec:res-orient} states its price: about
+      ten pairs, dispersed, at residue-level accuracy. Nothing we have supplies that today
+      --- feeding the model its own predicted interface back is worthless ($0.3/22$).
+      Experimental restraints that name residues while leaving distance loose --- notably
+      cross-linking mass spectrometry --- match the requirement exactly and are the
+      obvious first candidate. Whether a learned pairwise predictor can reach residue-level
+      accuracy on the weak side is the corresponding computational question, and it is a
+      harder problem than the region-level one above.
+\item \textbf{The conditioning channels still unopened.} Method conditioning and holo
+      templates remain untested; the latter, unlike the apo templates used here, would
+      carry the glue pocket with them. Diffusion temperature is a third knob we did not
+      sweep independently of the steering flag.
+\item \textbf{Characterising where supply works.} \S\ref{sec:res-scope} rules out fold
+      quality, size, channel state, head confidence and interface asymmetry as the
+      discriminator between rescuable and unrescuable failures. Assembling a set
+      stratified by mechanism of action --- degradative, non-degradative heterodimerising,
+      homodimerising --- is the next axis we have not tested, and the last is one where
+      the weak/strong decomposition should not apply at all.
+\item \textbf{Holo scaffold template retrieval.} Current templates are apo and carry no
+      glue pocket; retrieving the same ligase bound to a \emph{different} glue brings the
+      weak-side patch with it. Leakage design is the central difficulty.
+\item \textbf{Downstream propagation.} \S\ref{sec:res-triage} is the first such test and
+      it is negative: conditioning repairs structure but does not propagate to compound
+      discrimination. What remains is \emph{quantitative} endpoints --- binding or
+      degradation potency --- and those require a set carrying activity labels, which
+      neither benchmark used here provides.
+\end{enumerate}
+
+% =====================================================================
+{\small
+\bibliographystyle{ieee}
+\bibliography{refs}
+}
+
+\appendix
+
+\section{Evaluation metrics}
+\label{app:metrics}
+
+\paragraph{DockQ and the PPI threshold.}
+DockQ~\cite{dockq} composites the fraction of native contacts recovered (fnat), the
+interface RMSD and the ligand RMSD of a docking model into a single score in $[0,1]$.
+Its own quality bands are incorrect $<0.23 \le$ acceptable $<0.49 \le$ medium
+$<0.80 \le$ high. We take $\mathrm{DockQ} \ge 0.49$ as interface success, i.e.\ the
+acceptable/medium boundary, which is the threshold used by the benchmark we compare
+against.
+
+\paragraph{Ligand RMSD and the MG threshold.}
+Glue placement success is ligand RMSD $< 2.0$\,\AA. Computing it requires matching the
+atom ordering of the SMILES-derived ligand to that of the deposited structure, which we
+do by RDKit graph matching; 80 of 88 complexes score without fallback.
+
+\paragraph{Probe contact recall.}
+The probe score is R-precision at the ground-truth contact budget, with contacts defined
+at $8$\,\AA{} between representative atoms ($\mathrm{C}\beta$, $\mathrm{C}\alpha$ for
+glycine). At that budget precision and recall coincide. It correlates with final DockQ at
+Spearman $0.86$, which is what licenses its use as a decoder-free proxy.
+
+\paragraph{Benchmark weighting and power.}
+MGBench-88 contains 88 rows over 40 protein-pair systems; two systems contribute 23 and
+20 rows. Row-weighted median DockQ is $0.508$ against a system-weighted $0.298$, so
+scorecards should state both. The minimum detectable effect under our paired design is
+$+0.028$ DockQ.
+
+\paragraph{Sampling and selection.}
+Unless stated otherwise, inference uses 200 sampling steps, 3 recycling iterations, 2
+diffusion samples and an explicit seed; where two samples are used one is selected by
+\texttt{protein\_iptm}. Structure-level ratios are reported over $\ge 3$ seeds with the
+seed spread.
+
+\section{Pre-registered decision rules}
+\label{app:prereg}
+
+Decision rules were written into the generating code before the corresponding numbers
+existed. The following fired.
+
+\begin{itemize}\itemsep2pt
+\item \textbf{Bridging verdict.} If both $>$ one $>$ none holds, attribute the effect to
+      bridging rather than to pocket information as such. Held ($22 > 11 > 2$).
+\item \textbf{Predictor verdict.} If top-3 precision falls between the earlier probe
+      ($0.111$) and the required bar, \emph{report as a quantified partial result and do
+      not present it as a win}. \textbf{Fired} ($0.333$).
+\item \textbf{Zero-correct control.} If that arm exceeds $5/20$, the preceding retraction
+      is itself wrong and must be reported as such. \textbf{Fired} ($17/20$), forcing the
+      reinterpretation in \S\ref{sec:res-region}.
+\item \textbf{Locality filter.} Pass condition $\ge 15/22$. Passed ($20/22$).
+\item \textbf{Seed replication (H1--H4).} Fixed before the new seeds ran. H3's pass
+      condition was a mean margin $\ge +4$ and the observed mean is $+4.0$ --- a pass at
+      the boundary. The interface-axis margin was pre-declared as noise regardless of
+      outcome, and the new seeds returned $0, 0$.
+\item \textbf{Cofactor verdict} (\S\ref{sec:res-cofactor}). If composition alone reaches
+      $\ge 4/15$, the deficit is input chemistry; if it stays $<2$ while the pocket-bearing
+      arm reaches $\ge 6$, composition is a precondition for the pocket constraint; if both
+      are low, the stratum fails for another reason and we move to the contact channel.
+      \textbf{The third branch fired} (both $0$). A separate gate ran first: if the added
+      nucleotide does not seat at the P-loop, composition has not been repaired and the
+      remaining seeds are not spent. Passed ($15/15$).
+\item \textbf{Contact-channel verdict} (\S\ref{sec:res-contact}). The primary readout was
+      declared to be \emph{constraint satisfaction}, which needs no ground truth. Rising
+      satisfaction with floor DockQ and evidence of clashes or fold damage would mean
+      excessive force; rising satisfaction without damage would mean insufficient
+      information; satisfaction that does not rise at all would mean the potential never
+      reaches this path. The \texttt{force}-only arm left satisfaction at $0.00$ and we
+      recorded the third verdict, then corrected it after instrumenting a live run showed
+      the potential executing normally. The correction is stated in the main text.
+\end{itemize}
+
+\section{Corrections and silent failures}
+\label{app:corrections}
+
+\paragraph{Four silent failures, each mimicking the expected answer.}
+\begin{enumerate}\itemsep2pt
+\item \textbf{A swallowed exception faked a biological negative.} A pairwise aligner
+      constructed with a nucleotide scoring preset raised on every protein input; the
+      surrounding handler returned identity $0.000$, which read as ``no matching chain''.
+\item \textbf{NaN coordinates faked a negative control.} Unresolved residues carry NaN
+      coordinates; these propagated into geometric features, drove training to a NaN loss,
+      and the reported precision then equalled the random floor \emph{exactly} --- which is
+      what the ``graze, not pocket'' hypothesis predicts. Only after imputation did the
+      control become meaningful, and it then agreed for the right reason.
+\item \textbf{A saturating metric faked agreement.} ``The two samples agree to
+      $|\Delta\mathrm{DockQ}|\,0.006$'' conflated both samples being equally wrong with the
+      samples being the same structure; in \AA{} they differ by $3.57$.
+\item \textbf{A diagnostic counter described an operation the code was not performing.}
+      The locality filter logged a ``dropped'' count that its back-filling scan makes
+      $\approx 0$ regardless of how many residues the radius rejected --- and it was
+      $\approx 0$ in 21 of 22 complexes. Read literally it said the filter changed nothing
+      while the same arm moved $5/22 \rightarrow 20/22$; that contradiction was the only
+      reason the discrepancy was investigated. The counter was wrong and the arm was sound.
+\end{enumerate}
+
+\paragraph{The filter's coordinate source.}
+The first implementation of the locality filter computed its distances from the deposited
+structure's coordinates rather than from a prediction, so an early description of it as
+using no ground truth was incorrect as written: no ground-truth \emph{labels} entered the
+selection, but ground-truth \emph{geometry} did. Because the quantity involved is
+intra-chain distance on a single chain --- a monomer-fold property independent of the
+assembly --- substituting the model's own predicted fold was expected to be harmless, and
+we verified rather than assumed it: the rebuilt filter selects an identical residue set in
+19 of 22 complexes (\S\ref{sec:res-region}).
+
+\paragraph{Retracted propositions.}
+(i) ``The constraint has a precision cliff at $0.80$'' --- retracted; the sweep saturated.
+(ii) ``About three correct residues are required'' --- retracted; zero correct scored
+$17/20$. (iii) ``Run-to-run variance comes from batch composition and padding'' ---
+refuted by byte-identical shards diverging. (iv) ``A trained axis improves the benchmark''
+--- retracted after seed replication. (v) ``A retrieved patch should be ranked and
+truncated'' --- inverted at the structure level. (vi) ``The learned predictor is at chance
+on novel proteins'' --- rested on $n=6$; see \S\ref{sec:res-supply}.
+(vii) ``The residual failures fail at the level of individual folds'' --- retracted; the
+fold-quality tool paired deposited and predicted chains by chain \emph{identifier}, so
+multi-copy depositions were compared against the wrong protein. Re-paired by sequence, only
+$3$ of $26$ misfold. The diagnostic is alignment coverage: anything below $1.00$ means the
+pairing is wrong. Like the four failures above, this one produced exactly the value our
+preferred explanation predicted.
+(viii) ``The residual failures were never given the pocket oracle'' --- our verification
+code selected, on one chain, the pocket of a \emph{cofactor} rather than of the glue,
+because those depositions carry several ligands. The oracle was correct.
+(ix) ``The contact constraint is ignored because the potential never reaches this path''
+--- instrumented during a live run, the potential executes correctly; the cause is
+insufficient force. (x) ``The region law is a property of the conditioning interface in
+general'' --- it does not reproduce on a second channel, and is now stated only for
+proximity constraints (\S\ref{sec:res-orient}).
+
+\section{Reproduction}
+\label{app:repro}
+
+Inference defaults: templates disabled, 200 sampling steps, 3 recycling iterations, 2
+diffusion samples, explicit seed. Success criteria: PPI $=$ DockQ $\ge 0.49$; MG $=$
+ligand RMSD $< 2.0$\,\AA; sample selection by \texttt{protein\_iptm}. Pocket constraints
+use a maximum distance of $6$\,\AA{} with pocket residues defined at $8$\,\AA{} from any
+ligand atom. The leakage rule for training-based experiments is homolog
+(identity $\ge 0.50$) $\cup$ same benchmark PDB identifier, removing 227 of 4{,}392 rows.
+The locality filter anchors on the highest-ranked residue with a resolved coordinate and
+accepts further ranked residues within $12$\,\AA{} of that anchor, scanning the full
+ranking until the cap is filled.
+
+\end{document}

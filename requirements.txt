@@ -1,0 +1,13 @@
+# 조건화 실험은 Boltz-2 추론 위에서 돈다. 백본은 별도 설치한다.
+#   pip install boltz            # Boltz-2, 체크포인트 boltz2_conf.ckpt
+# CUDA 휠은 클러스터에 맞춘다 (우리는 cu124를 썼다. cu130 아님)
+
+numpy>=1.24
+scipy>=1.10
+torch>=2.4
+rdkit>=2023.9        # 리간드 RMSD 그래프 매칭 (원자명 대응 불가 문제 해결)
+biopython>=1.81      # 서열 정렬, 구조 파싱
+pyyaml>=6.0
+requests>=2.31       # ColabFold MSA API
+pandas>=2.0
+tqdm>=4.66
