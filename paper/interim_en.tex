@@ -153,17 +153,15 @@ never retrained.
 
 \paragraph{Contributions.}
 \begin{enumerate}\itemsep2pt
-\item \textbf{Localisation, and a powered negative.} The failure is in the pair
-      representation, not the decoder --- all 56 complexes with a failed decoder already
-      carry a wrong representation --- and the representation holds interface and pocket
-      knowledge in two channels that degrade in \emph{opposite} directions with complex
-      size. Five learnable objectives on the representation and a low-rank adaptation
-      inside the decoder do not exceed the benchmark's minimum detectable effect
-      ($+0.028$ DockQ); a three-seed replication retracts our own best number as noise.
-\item \textbf{Identification of the missing quantity} as one chain's glue-contact
-      residues --- an \emph{annotation} of the scaffold protein rather than a property of
-      the compound, retrievable from a single deposited entry --- with floor and ceiling
-      pinned by construction so that a candidate supplier is judged in one run.
+\item \textbf{Localisation, a powered negative, and the missing quantity.} The failure is
+      in the pair representation, not the decoder --- all 56 complexes with a failed
+      decoder already carry a wrong representation --- and the representation holds
+      interface and pocket knowledge in two channels that degrade in \emph{opposite}
+      directions with size. Five learnable objectives and a low-rank adaptation do not
+      exceed the benchmark's minimum detectable effect ($+0.028$ DockQ), and a three-seed
+      replication retracts our own best number as noise. What is missing reduces to one
+      chain's glue-contact residues --- an \emph{annotation} of the scaffold protein rather
+      than a property of the compound, retrievable from a single deposited entry.
 \item \textbf{The constraint communicates a region.} A constraint with zero correct
       residues scores $17/20$ and outcomes order by the furthest listed residue, which we
       confirm in the representation itself. From this follows a filter that uses no
@@ -421,13 +419,10 @@ constraint}: while the interface channel is dead, no pocket-side objective can b
 rewarded.
 
 \paragraph{No learnable module on the representation closes the gap.}
-We trained a gated residual adapter (one new Pairformer block, $3.07$\,M parameters)
-under distogram, ligand, diffusion and pocket supervision, and separately a low-rank
-adaptation ($1.23$\,M) inside the frozen decoder. Every arm is negative. Depth is not the
-bottleneck --- 1, 2 and 4 blocks are indistinguishable, the spread between depths equalling
-the spread between seeds at one depth --- and the readout is already saturated, since a
-linear probe trained on $z$ never beats the frozen one. Replicating the low-rank axis that
-had produced our best benchmark score over three seeds, that axis is \textbf{worse than
+A gated residual adapter on $z$ under four supervision signals, and separately a low-rank
+adaptation inside the frozen decoder, are both negative; depth is not the bottleneck and
+the readout is already saturated (\S\ref{app:impl}). Replicating over three seeds the
+low-rank axis that had produced our best benchmark score, that axis is \textbf{worse than
 its control in 3 of 3 seeds on both dev metrics}, and we retract that number as noise.
 
 \textbf{This must not be read as ``no effect''.} MGBench-88 has a minimum detectable
@@ -459,26 +454,16 @@ reported separately.
 The two live pocket blocks \emph{share the ligand axis}: since the glue is one molecule,
 residues of both chains that contact it must lie within roughly ligand-diameter distance
 of each other, so the dead interface block is derivable in principle. Testing that with
-ground-truth pockets on the 49 complexes the frozen model fails:
+ground-truth pockets on the 49 complexes the frozen model fails.
 
-\begin{table}[t]\centering\small
-\fitcol{%
-\begin{tabular}{lcccc}
-\toprule
-condition & DockQ med. & PPI & MG & ligand RMSD\\
-\midrule
-no constraint & 0.032 & 2/47 & 4/45 & 23.1\,\AA\\
-\textbf{both chains} & \textbf{0.305} & \textbf{22/47} & \textbf{19/45} & \textbf{2.5\,\AA}\\
-one chain only & 0.048 & 11/47 & 12/45 & 9.3\,\AA\\
-3 true contact pairs & 0.504 & 24/47 & 19/45 & 2.8\,\AA\\
-\bottomrule
-\end{tabular}}
-\caption{Pocket-induced bridging. What produces the effect is not pocket information as
-such but the \emph{bridge} between the two chains: both $22 >$ one $11 >$ none $2$. The
-last row supplies the interface itself as an instrument ceiling; bridging reaches
-$92\,\%$ of it without ever looking at an inter-chain distance.}
-\label{tab:oracle}
-\end{table}
+With no constraint the 49 failures score DockQ $0.032$, PPI $2/47$, MG $4/45$ and ligand
+RMSD $23.1$\,\AA. Ground-truth pockets on \textbf{both} chains give
+$\mathbf{0.305}$, $\mathbf{22/47}$, $\mathbf{19/45}$ and $\mathbf{2.5}$\,\AA; on one chain
+only, $0.048$, $11/47$, $12/45$ and $9.3$\,\AA. What produces the effect is therefore not
+pocket information as such but the \emph{bridge} between the chains --- both $22 >$ one
+$11 >$ none $2$. Supplying three true contact pairs, i.e.\ the interface itself, reaches
+$24/47$, so bridging attains $92\,\%$ of that instrument ceiling without ever looking at an
+inter-chain distance.
 
 Substituting the probe's own reading of the pocket blocks for ground truth gives a clean
 null (PPI $39 \rightarrow 39$ over all 88; $0/20$ on the largest family). The reason is
@@ -917,6 +902,15 @@ sampling, and the guidance weight is a piecewise step over diffusion time that i
 the last quarter of the trajectory. Guidance is applied every fourth of twenty gradient
 steps per diffusion step. One consequence is worth recording: the aggregation is nearest
 to a true minimum exactly when the guidance weight has already decayed to zero.
+
+\paragraph{The trained arms.}
+The adapter is one new Pairformer block ($3.07$\,M parameters) added as a gated residual to
+$z$, trained under distogram, ligand, diffusion and pocket supervision; the low-rank
+adaptation is $1.23$\,M parameters inside the frozen decoder. Adapter depth is not the
+bottleneck --- 1, 2 and 4 blocks give dev inter-chain recall $0.7035$, $0.7123$ and
+$0.7066$, so the spread between depths equals the spread between seeds at one depth. The
+readout is saturated: a linear probe trained on $z$ never beats the frozen probe.
+
 
 \paragraph{The learned predictor.}
 Inputs are the cached single representation ($384$), coarse $\mathrm{C}\beta$ geometry
