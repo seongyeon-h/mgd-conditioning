@@ -47,57 +47,34 @@ Affiliation\\
 \begin{abstract}
 Co-folding models fold individual proteins well and assemble molecular-glue ternary
 complexes badly, and the obvious remedy --- training on the failure mode --- is
-unavailable to almost everyone and, we find, ineffective. Five learnable objectives on
-the pair representation and a low-rank adaptation inside the diffusion decoder all fail
-to move the benchmark beyond its minimum detectable effect, and a three-seed replication
-retracts our own best number as noise. We therefore ask what can be achieved by
-\textbf{conditioning the frozen model at its input} instead, and what each conditioning
-channel actually requires --- a question the literature leaves open because site
-conditioning is always evaluated with ground-truth sites.
+unavailable to most groups and, we find, ineffective: five learnable objectives on the
+pair representation and a low-rank adaptation inside the decoder all fail to clear the
+benchmark's minimum detectable effect, and a three-seed replication retracts our own best
+number as noise. We therefore ask what \textbf{conditioning the frozen model at its input}
+can do, and what each conditioning channel requires of whatever supplies it --- a question
+the literature leaves open, because site conditioning is always evaluated with
+ground-truth sites.
 
-We first localise the failure. It lies in the pair representation rather than in the
-decoder: in all 56 complexes where the decoder fails, the representation is already
-wrong. The deficit reduces to the glue-contact residues of \emph{one} chain ---
-supplying only that side reproduces the ground-truth oracle on the largest failure
-family ($0/20 \rightarrow 20/20$), while supplying the opposite side changes almost
-nothing. As a proof of concept for the conditioning thesis we then drive the backbone's
-own pocket-constraint interface, which recovers roughly half of the frozen model's 49
-failures ($2/47 \rightarrow 22/47$).
+The failure lies in the pair representation, not the decoder, and reduces to the
+glue-contact residues of \emph{one} chain: supplying only that side reproduces the
+ground-truth oracle on the largest failure family ($0/20 \rightarrow 20/20$). That
+quantity is a property of the scaffold protein rather than of the compound, and --- most
+consequentially --- the constraint that consumes it communicates a \emph{region}, not a
+residue set. A constraint containing \textbf{zero} correct residues still scores $17/20$,
+outcomes order by the distance of the furthest listed residue rather than by precision,
+and probing shows the constraint restoring the dead interface channel even with no correct
+residue at all. Residue-level \texttt{precision@k} is therefore the wrong objective for
+any system injecting predicted contacts into a structure generator.
 
-The missing quantity is a property of the scaffold protein rather than of the compound,
-so it can be retrieved from a single deposited entry; a learned predictor recovers it
-at $6.1\times$ its random floor on 52 genuinely novel proteins. Most consequentially,
-the conjunctive proximity constraint that consumes this quantity communicates a
-\emph{region}, not a residue set: a constraint containing \textbf{zero} correct residues
-still scores $17/20$, outcomes order by the distance of the furthest listed residue
-rather than by precision, and probing the representation shows the constraint restoring
-the dead interface channel ($z_A$ median $0.000 \rightarrow 0.640$; $0.000 \rightarrow
-0.363$ with no correct residue at all). A spatial-coherence filter derived from this
-observation, using no ground-truth labels, lifts a failing predictor from $5/20$ to
-$20/20$ over three diffusion seeds. Residue-level \texttt{precision@k} --- the objective
-any supplier would optimise --- is therefore the wrong one, a conclusion that applies to
-any system injecting predicted contacts into a structure generator. Finally we separate
-two claims that are easily conflated: on 50 unseen post-cutoff complexes the region
-behaviour persists (near-shell noise is indistinguishable from ground truth, far-shell
-noise is uniformly dead), yet supplying the quantity rescues only a small minority ---
-ground-truth pockets on \emph{both} chains reach $5/50$. What the constraint communicates
-generalises; that filling it repairs the structure does not.
-
-We then apply the same method to the failures a ground-truth pocket does \emph{not} rescue
-and characterise three further channels. \textbf{Input chemical composition} repairs only
-the freedom it governs: restoring a missing cofactor takes switch~I from $3.69$ to
-$0.84$\,\AA{} while a control region stays fixed, yet recovers no structure at all.
-\textbf{Contact constraints} can be enforced, and combined with the pocket constraint take
-that stratum from $1/22$ to $12.3/22$ over three seeds with no weight updated; a control
-that strengthens the sampler without any constraint is indistinguishable from baseline, so
-the gain belongs to the channel. The two channels carry different degrees of freedom ---
-the pocket fixes where the ligand sits, contacts fix how the proteins are oriented.
-Critically, \textbf{the region law does not transfer}: displacing contact-pair residues by
+Characterising two further channels on the failures a correct pocket does \emph{not}
+rescue gives the result we consider most transferable. Enforced contact constraints
+combined with the pocket take that stratum from $1/22$ to $12.3/22$ over three seeds with
+no weight updated, against a constraint-free control at $0.7/22$ --- but
+\textbf{the region law does not transfer to them}: displacing contact-pair residues by
 $10$--$20$\,\AA{} leaves five percent of the ground-truth result. \emph{Location can be
-communicated as a region; orientation cannot.} Finally we show this conditioning does not
-propagate to compound selection --- the frozen model already separates true partners from
-cross-paired compounds at AUC $0.646$, and conditioning does not move that number
-($\Delta = +0.053$, interval spanning zero).
+communicated as a region; orientation cannot.} Supplier requirements therefore differ by
+channel, which is the table this paper delivers. We also measure where the method stops:
+conditioning repairs structures and does not rank compounds.
 \end{abstract}
 
 % =====================================================================
@@ -120,31 +97,24 @@ MGBench-88, the best public method reaches $50.6\,\%$ interface success and
 $32.9\,\%$ glue-placement success~\cite{liao2025mgbench,abramson2024af3}.
 
 \paragraph{Related work.}
-Four lines are adjacent. \emph{Scepticism about generalisation}: an evaluation over
-2{,}600 post-cutoff protein--ligand systems reports substantial \emph{memorisation} of
-training poses and sharp degradation on novel pocket--ligand
-pairs~\cite{skrinjar2025memorisation}, of which \S\ref{sec:res-what} is a quantified
-instance. \emph{Steering the decoder}: guidance applied to the diffusion process moves
-samples toward a desired region~\cite{fksfold,ydsgluefold}, which tacitly assumes the
-representation already carries the right information and only the sampler fails to find
-it. \emph{Probing representations}: recent work analyses co-folding internals with linear
-probes and causal interventions, but targets per-residue secondary structure and sequence
-chemistry rather than interfaces, constraints or failure diagnosis.
+Three lines are adjacent. Work on \emph{generalisation} reports that current methods
+substantially memorise training poses and degrade on novel pocket--ligand
+pairs~\cite{skrinjar2025memorisation}; \emph{decoder steering} applies guidance to the
+diffusion process~\cite{fksfold,ydsgluefold}, tacitly assuming the representation already
+carries the right information; and \emph{representation probing} analyses co-folding
+internals but targets per-residue chemistry rather than interfaces or failure diagnosis.
 
-\emph{Site conditioning} is the closest line. SiteAF3~\cite{siteaf3} fine-tunes
-AlphaFold3's diffusion module with the receptor held fixed and embeds pocket and hotspot
-residues; Chai-1 trains with constraints sampled from ground truth under dropout; and
-Boltz-2~\cite{boltz2} exposes a pocket constraint as a public interface.
-\textbf{Without exception this line is evaluated with sites derived from ground truth}
---- SiteAF3's pockets are cut from the true ligand position and behaviour under an
-incorrect site is not reported. That \emph{conditioning helps} is established;
-\emph{what a supplier must satisfy} has not been measured. The closest observation is
-SiteAF3's sweep of the noise-initialisation radius, which found no significant difference
-over $3.5$--$15.0$\,\AA{} --- an indication that spatial slack is tolerated, but a
-measurement of where sampling starts rather than of how wrong the listed residues may be.
-We also note a difference in setting: site-conditioning work generally fixes the receptor
-and places a ligand into it, whereas in molecular glues the relative placement of the two
-proteins is itself unknown and is the entire failure.
+\emph{Site conditioning} is closest. SiteAF3~\cite{siteaf3} fine-tunes AlphaFold3's
+diffusion module with the receptor fixed and embeds pocket and hotspot residues; Chai-1
+trains with constraints sampled from ground truth under dropout; Boltz-2~\cite{boltz2}
+exposes a pocket constraint as a public interface. \textbf{Without exception this line is
+evaluated with sites derived from ground truth}, so that \emph{conditioning helps} is
+established while \emph{what a supplier must satisfy} is not. The closest observation,
+SiteAF3's sweep of the noise-initialisation radius over $3.5$--$15.0$\,\AA, measures where
+sampling starts rather than how wrong the listed residues may be. The setting also differs:
+site-conditioning work fixes the receptor and places a ligand into it, whereas in molecular
+glues the relative placement of the two proteins is itself the failure.
+
 
 \paragraph{Our position: conditioning rather than training.}
 Retraining a co-folding backbone is out of reach for most groups, and our own attempts
@@ -627,46 +597,22 @@ rather than only in the structural outcome.
 
 \paragraph{The diagnosis yields a prescription.}
 Passing the predictor's output through the spatial-coherence filter of
-\S\ref{sec:suppliers} requires no ground-truth labels and no further training.
-
-\begin{table*}[t]\centering\small
-\fitcol{%
-\begin{tabular}{lccc c}
-\toprule
- & \multicolumn{3}{c}{family-supported stratum ($n=20$)} & novel stratum ($n=2$)\\
-\cmidrule(lr){2-4}\cmidrule(lr){5-5}
-supplier & PPI (3 seeds) & MG & DockQ med.$^\dagger$ & PPI\\
-\midrule
-retrieval, top-3        & 20/20/19 & 13/12/9  & 0.730 & 0/2\\
-\textbf{retrieval, flat}& \textbf{20/20/20} & 16/15/15 & 0.769 & 0/2\\
-predictor, top-3        & 19/19/18 & 10/11/10 & 0.752 & 0/2\\
-predictor, top-9        & \ \,8/\ \,5/\ \,5 & 0/1/1 & 0.450 & 0/2\\
-\textbf{predictor $+$ locality filter} & \textbf{20/20/20} & 14/13/13 & 0.765 & 0/2\\
-\midrule
-\textbf{ground-truth weak side (ceiling)} & \textbf{20/20}/--- & 13/14/--- & --- & not run\\
-\bottomrule
-\end{tabular}}
-\caption{Supplier comparison over diffusion seeds $7/8/17$. $^\dagger$DockQ medians are
-from seed 17. The 22 complexes are \textbf{not one population}: 20 have sequence identity
-$1.000$ to the training pool and 2 have $0.273$. \textbf{Every supplier fails completely
-on the novel two in every seed} (DockQ $0.007$), so we report the strata separately
-rather than as ``$20/22$''.}
-\label{tab:suppliers}
-\end{table*}
-
-Table~\ref{tab:suppliers} carries three readings. First, the filter restores a failing
-predictor ($5/20$) to \textbf{$20/20$ on the family-supported stratum, identical to the
-ground-truth oracle}, while its residue-level precision is \emph{unchanged} at $0.333$ ---
-accuracy was never the bottleneck; the ranking mixing neighbourhoods was. Second, the loss
-from the unfiltered top-9 is a median DockQ of $0.765 \rightarrow 0.450$, and because that
-crosses the $0.49$ threshold the \emph{count} falls $20/20 \rightarrow 5/20$; reporting
-only counts would overstate it as a collapse. Third, \textbf{every supplier fails on the
-two novel complexes} --- retrieval has no donor touching that face even across 71 homologs,
-and the predictor has no signal there. A filter cannot manufacture an absent signal. The
-version tabulated computed its distances from deposited coordinates; rebuilding it from
-the model's \emph{own unconstrained prediction} selects an identical residue set in
+\S\ref{sec:suppliers} requires no ground-truth labels and no further training, and it
+restores a failing predictor ($5/20$) to \textbf{$20/20$ --- identical to the
+ground-truth oracle} --- while its residue-level precision is \emph{unchanged} at $0.333$.
+Accuracy was never the bottleneck; the ranking mixing neighbourhoods was. Two further
+readings of that comparison (\S\ref{app:suppliers}) matter here. The loss from the
+unfiltered top-9 is a median DockQ of $0.765 \rightarrow 0.450$, and because that crosses
+the $0.49$ threshold the \emph{count} falls $20/20 \rightarrow 5/20$; reporting only counts
+would overstate it as a collapse. And the 22 complexes are \textbf{not one population} ---
+20 have sequence identity $1.000$ to the training pool and 2 have $0.273$, and
+\textbf{every supplier fails on the novel two in every seed}, so we report the strata
+separately rather than as ``$20/22$''. A filter cannot manufacture an absent signal. The
+version tabulated computed its distances from deposited coordinates; rebuilding it from the
+model's \emph{own unconstrained prediction} selects an identical residue set in
 \textbf{19 of 22} complexes (median Jaccard $1.000$), and \S\ref{app:corrections} records
 how that was found.
+
 
 \paragraph{How far this generalises.}
 Repeating the arm construction on 50 complexes the backbone has never seen --- post-cutoff
@@ -1063,6 +1009,37 @@ Unless stated otherwise, inference uses 200 sampling steps, 3 recycling iteratio
 diffusion samples and an explicit seed; where two samples are used one is selected by
 \texttt{protein\_iptm}. Structure-level ratios are reported over $\ge 3$ seeds with the
 seed spread.
+
+\section{The supplier comparison in full}
+\label{app:suppliers}
+
+Three diffusion seeds ($7/8/17$) on the 22 complexes of the largest failure family, with
+the strata reported separately for the reason given in the caption.
+
+\begin{table*}[t]\centering\small
+\fitcol{%
+\begin{tabular}{lccc c}
+\toprule
+ & \multicolumn{3}{c}{family-supported stratum ($n=20$)} & novel stratum ($n=2$)\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-5}
+supplier & PPI (3 seeds) & MG & DockQ med.$^\dagger$ & PPI\\
+\midrule
+retrieval, top-3        & 20/20/19 & 13/12/9  & 0.730 & 0/2\\
+\textbf{retrieval, flat}& \textbf{20/20/20} & 16/15/15 & 0.769 & 0/2\\
+predictor, top-3        & 19/19/18 & 10/11/10 & 0.752 & 0/2\\
+predictor, top-9        & \ \,8/\ \,5/\ \,5 & 0/1/1 & 0.450 & 0/2\\
+\textbf{predictor $+$ locality filter} & \textbf{20/20/20} & 14/13/13 & 0.765 & 0/2\\
+\midrule
+\textbf{ground-truth weak side (ceiling)} & \textbf{20/20}/--- & 13/14/--- & --- & not run\\
+\bottomrule
+\end{tabular}}
+\caption{Supplier comparison over diffusion seeds $7/8/17$. $^\dagger$DockQ medians are
+from seed 17. The 22 complexes are \textbf{not one population}: 20 have sequence identity
+$1.000$ to the training pool and 2 have $0.273$. \textbf{Every supplier fails completely
+on the novel two in every seed} (DockQ $0.007$), so we report the strata separately
+rather than as ``$20/22$''.}
+\label{tab:suppliers}
+\end{table*}
 
 \section{Breadth of the region claim on unseen complexes}
 \label{app:scope}
