@@ -164,8 +164,8 @@ never retrained.
       chain's glue-contact residues --- an \emph{annotation} of the scaffold protein rather
       than a property of the compound, retrievable from a single deposited entry.
 \item \textbf{The constraint communicates a region.} A constraint with zero correct
-      residues scores $17/20$ and outcomes order by the furthest listed residue, which we
-      confirm in the representation itself. From this follows a filter that uses no
+      residues scores $17/20$ and outcomes order by the furthest listed residue
+      (Figure~\ref{fig:region}, left), which we confirm in the representation itself. From this follows a filter that uses no
       ground-truth labels and restores a failing predictor to oracle-level performance.
 \item \textbf{Two channels, different degrees of freedom, and the residual failures need
       both.} On the complexes a ground-truth pocket does not rescue, the pocket constraint
@@ -175,10 +175,101 @@ never retrained.
       constraint-free control at $0.7/22$.
 \item \textbf{Location travels as a region; orientation does not.} The region law does not
       carry over to the contact channel: displacing each pair's residues by
-      $10$--$20$\,\AA{} costs all but five percent of the ground-truth result. Supplier
+      $10$--$20$\,\AA{} costs all but five percent of the ground-truth result
+      (Figure~\ref{fig:region}, right). Supplier
       requirements therefore differ by channel, and we give the resulting table.
 \end{enumerate}
 
+
+
+
+\begin{figure*}[t]
+\centering
+\resizebox{\ifdim\width>\textwidth \textwidth\else\width\fi}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  ax/.style={gray!65,-{Latex[length=1.1mm]}},
+  tk/.style={gray!65},
+  pt/.style={circle,fill=blue!60,inner sep=1.1pt},
+  hit/.style={circle,fill=blue!60,draw=black,line width=0.35pt,inner sep=1.7pt},
+  dead/.style={circle,fill=red!70,inner sep=1.1pt},
+  fatal/.style={circle,fill=red!70,draw=black,line width=0.35pt,inner sep=1.7pt},
+  bline/.style={densely dashed,gray!60},
+  lead/.style={gray!60,line width=0.3pt},
+  lab/.style={font=\tiny,inner sep=1.2pt},
+]
+
+%% ----------------------------------------------------- left: pocket channel
+\begin{scope}[x=0.124cm,y=0.0255cm]
+  \fill[blue!6] (0,0) rectangle (20,104);
+  \node[lab,gray,anchor=south] at (10,104) {region};
+  \draw[ax] (0,0) -- (60,0);
+  \draw[ax] (0,0) -- (0,112);
+  \foreach \x in {0,10,20,30,40,50}
+    \draw[tk] (\x,0) -- ++(0,-1.1mm) node[lab,below,inner sep=0.7pt]{\x};
+  \foreach \y in {0,50,100}
+    \draw[tk] (0,\y) -- ++(-1.1mm,0) node[lab,left,inner sep=0.7pt]{\y};
+
+  \node[pt]   (a1) at (10.6,82) {};
+  \node[pt]   (a2) at (13.4,91) {};
+  \node[hit]  (a3) at (20.0,85) {};
+  \node[dead] (a4) at (40.6,23) {};
+  \node[dead] (a5) at (52.4,0)  {};
+
+  \node[lab,anchor=north] at (11.5,77)  {top-1, $18/22$};
+  \node[lab,anchor=south] at (13.4,96)  {retrieved patch, $20/22$};
+  \node[lab,anchor=west]  at (22.5,85)  {\textbf{zero true residues}, $17/20$};
+  \node[lab,anchor=south] at (40.6,29)  {top-9, $5/22$};
+  \node[lab,anchor=south] at (52.4,6)   {wrong face, $0/20$};
+
+  \node[anchor=south] at (30,119) {\textbf{pocket constraint} --- \emph{location}};
+  \node[lab,anchor=north] at (30,-7) {distance of the listed residues from the true site (\AA)};
+  \node[lab,rotate=90,anchor=south] at (-10,56) {PPI solved (\%)};
+\end{scope}
+
+%% --------------------------------------------------- right: contact channel
+\begin{scope}[xshift=8.8cm,x=0.124cm,y=0.0255cm]
+  \fill[blue!6] (0,0) rectangle (20,104);
+  \node[lab,gray,anchor=south] at (10,104) {region};
+  \draw[ax] (0,0) -- (60,0);
+  \draw[ax] (0,0) -- (0,112);
+  \foreach \x in {0,10,20,30,40,50}
+    \draw[tk] (\x,0) -- ++(0,-1.1mm) node[lab,below,inner sep=0.7pt]{\x};
+  \foreach \y in {0,50,100}
+    \draw[tk] (0,\y) -- ++(-1.1mm,0) node[lab,left,inner sep=0.7pt]{\y};
+  \draw[bline] (0,4.5) -- (60,4.5);
+  \node[lab,gray,anchor=south east] at (60,5) {no constraint};
+
+  \node[pt]    (b1) at (0,59)   {};
+  \node[dead]  (b2) at (7.5,23) {};
+  \node[fatal] (b3) at (15,3)   {};
+  \node[dead]  (b4) at (32.5,9) {};
+
+  \draw[lead] (15,9) -- (15,42);
+  \node[lab,anchor=south west] at (0.5,63) {true contacts, $13.0/22$};
+  \node[lab,anchor=south]      at (7.5,30) {moved $5$--$10$\,\AA, $5.0$};
+  \node[lab,anchor=south]      at (15,43)  {\textbf{moved $10$--$20$\,\AA}, $0.7$};
+  \node[lab,anchor=south]      at (32.5,15){moved $25$--$40$\,\AA, $2.0$};
+
+  \node[anchor=south] at (30,119) {\textbf{contact constraint} --- \emph{orientation}};
+  \node[lab,anchor=north] at (30,-7) {distance of the listed residues from the true site (\AA)};
+\end{scope}
+\end{tikzpicture}}
+
+\caption{\textbf{One law, and the one channel it does not reach.} Horizontal
+axis: how far the residues \emph{named in the constraint} lie from the true site. Vertical
+axis: complexes solved at DockQ $\ge 0.49$, in percent; denominators differ between strata
+and are printed at each point. \emph{Left}, the pocket constraint. Anything named within
+roughly $20$\,\AA{} works --- including a constraint containing \emph{no true residue at
+all} --- while beyond $40$\,\AA{} it goes inert, because a conjunctive proximity claim over
+residues that far apart is geometrically unsatisfiable. Location travels as a region, and
+residue-level precision is not what is being read. \emph{Right}, the contact constraint
+under the same perturbation: displacing each pair's residues by $10$--$20$\,\AA{}, harmless
+on the left, returns the arm to the unconstrained baseline. Orientation does not travel.
+Points are arms we ran, not a sampled curve; the left baseline is $0/20$ and the right one
+$1/22$ (Sec.~\ref{sec:res-region}, Sec.~\ref{sec:res-orient}).}
+\label{fig:region}
+\end{figure*}
 
 \section{Method}
 \label{sec:method}
@@ -538,11 +629,9 @@ boundary we then supplied one correct residue ($19/20$), two ($20/20$), and
 That arm scored \textbf{$17/20$}. Its refutation condition had been written into the
 script before the run, and it fired.
 
-Outcome orders monotonically by the distance of the \emph{furthest} listed residue and
-not by precision or recall: retrieval used flat ($13.4$\,\AA) gives $20/22$, the
-predictor's top-1 ($10.6$\,\AA) $18/22$, zero correct residues ($20$\,\AA) $17/20$, the
-predictor's top-9 ($40.6$\,\AA) $\mathbf{5/22}$, and the frozen probe's top-9
-($52.4$\,\AA) $\mathbf{0/20}$.
+Outcome orders by the distance of the \emph{furthest} listed residue and not by
+precision or recall: Figure~\ref{fig:region} (left) plots all five suppliers against that
+distance, and the ordering is theirs rather than their precision's.
 
 The mechanism follows. A conjunctive proximity constraint asserts
 that the ligand is near \emph{every} listed residue; listing two residues $40$\,\AA{}
@@ -679,7 +768,8 @@ Whether the region law of Sec.~\ref{sec:res-region} is a property of \emph{that 
 instrument} or of \emph{the conditioning interface itself} can only be settled on a second
 channel. Holding the best configuration above fixed, we perturb only the contact pairs
 along three axes, over three seeds, and read the requirement off
-Table~\ref{tab:supplier-req}.
+Table~\ref{tab:supplier-req}; Figure~\ref{fig:region} (right) puts the accuracy axis on the
+same scale as the pocket channel.
 
 \begin{table}[t]\centering\small
 \fitcol{%
