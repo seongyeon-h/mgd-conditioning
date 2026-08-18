@@ -122,6 +122,7 @@ Retraining a co-folding backbone is out of reach for most groups, and our own at
 however, already exposes several \emph{conditioning channels} at its input, each of which
 changes the prediction without touching a weight. We take these as the object of study and
 ask, for each, \textbf{what it actually requires of whatever supplies it.}
+Table~\ref{tab:channels-cond} lists them and marks what this paper settles.
 
 \begin{table}[t]\centering\small
 \fitcol{%
@@ -290,6 +291,12 @@ same protein has a different string and passes. Our rule is
 clauses are necessary --- 36 rows caught only by the identifier clause escape the
 homology filter.
 
+\paragraph{Pre-registration.}
+Where an experiment could have gone either way, its verdict conditions --- including the
+conditions under which a preceding claim would have to be retracted --- were written into
+the generating code before the numbers existed. \S\ref{app:prereg} lists them and states
+which fired; two fired against us.
+
 \paragraph{Compute.}
 All runs used a shared four-GPU A100 (80\,GB) server. Inference defaults are templates
 disabled, 200 sampling steps, 3 recycling iterations and 2 diffusion samples.
@@ -376,11 +383,16 @@ deposited structure instead.
 \section{Results}
 \label{sec:results}
 
-The results form one chain: localise the failure (\S\ref{sec:res-where}), show that
-learning cannot reach it (\S\ref{sec:res-where}), narrow what is missing
-(\S\ref{sec:res-what}), attempt to supply it (\S\ref{sec:res-what}), and finally show
-that the constraint requires something other than what we had been optimising
-(\S\ref{sec:res-region}).
+The results form one chain. We localise the failure and show that learning cannot reach it
+(\S\ref{sec:res-where}), narrow what is missing and find where it can be obtained
+(\S\ref{sec:res-what}), and then discover that the constraint consuming it requires
+something other than what we had been optimising (\S\ref{sec:res-region}). That discovery
+is what the rest of the paper tests. Turning to the failures a correct pocket cannot
+repair, a second channel closes most of them (\S\ref{sec:res-contact}) --- but the region
+law does \emph{not} carry over to it, and the two channels turn out to demand different
+things of a supplier (\S\ref{sec:res-orient}). Finally we measure where the method stops:
+it repairs structures and does not rank compounds (\S\ref{sec:res-triage}).
+\S\ref{app:index} maps each claim to the experiment behind it.
 
 \subsection{The failure is in the representation, and learning cannot reach it}
 \label{sec:res-where}
@@ -447,7 +459,17 @@ and selecting turns nondeterminism into gain: PPI $53/88\;(60.2\,\%)$ and MG
 $29/80\;(36.2\,\%)$ against a template-free baseline of $44.3\,\%/30.0\,\%$. Two
 qualifications: on PPI this \emph{ties} the best single run, the gain being that one cannot
 know in advance which run was good; and templates are enabled here while the published
-AlphaFold3 numbers do not have them, so the columns are reported separately.
+AlphaFold3 numbers do not have them, so the columns are reported separately. Note also
+that \texttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
+staying at $0.963$ on failures) --- worth holding against \S\ref{sec:res-triage}, where it
+turns out to be the only score that separates compounds. Note also
+that \texttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
+staying at $0.963$ on failures) --- worth holding against \S\ref{sec:res-triage}, where it
+turns out to be the only score that separates compounds. We also note
+that exttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
+remaining at $0.963$ on failures) --- a point worth holding against
+\S
+ef{sec:res-triage}, where it turns out to be the only score that separates compounds.
 
 \paragraph{What remains missing is one chain's contact residues.}
 The two live pocket blocks \emph{share the ligand axis}: since the glue is one molecule,
@@ -470,7 +492,9 @@ measurable: per-chain top-3 pocket precision is a median of \textbf{$0.000$ on t
 side and $1.000$ on the strong side}. The channel that survived the size collapse knows
 \emph{only} the side the glue binds tightly. Accordingly, supplying the ground-truth
 \emph{weak} side alone takes PPI from $0/20$ to $\mathbf{20/20}$ --- reproducing the
-both-chain oracle exactly --- while supplying only the strong side moves $2 \rightarrow 3$
+both-chain oracle exactly --- while supplying only the strong side, using the model's own
+prediction and already accurate at precision $0.909$ and recall $0.828$, moves
+$2 \rightarrow 3$
 of 49. \textbf{The strong-side pocket is redundant with what the model already has; the
 only new information is the weak side}, roughly 9 residues out of 840 in this family.
 
@@ -490,9 +514,17 @@ representation: an MSA profile alone gives $0.051$ and coarse geometry alone $0.
 at chance. The site is invisible to conservation and to concavity. Two corrections attach. Our earlier verdict that the predictor is at chance on novel
 proteins rested on \textbf{six} of them; on \textbf{52} it reaches $\mathbf{6.1\times}$ its
 floor against $8.6\times$ for the leaked stratum, so it does carry cross-protein signal.
+The two sets have random floors of $0.127$ and $0.041$, a factor of three, so only the lift
+over floor is comparable between them and never the absolute precision.
+The two sets have random floors of $0.127$ and $0.041$, a factor of three, so only the lift
+over floor is comparable between them and never the absolute precision.
 And a first pass gave precision $1.000$ purely by leakage --- the one entry retrieval
 depends on was in the training pool as a different construct --- worth $+0.23$ under the
 strict rule (\S\ref{sec:setup}).
+
+At this point every supplier had been built, tuned and judged against one number: how many
+of the listed residues are correct. The next section shows that number was never what the
+constraint was reading.
 
 
 \subsection{The constraint communicates a region, not a residue set}
@@ -572,7 +604,11 @@ bridging recovers 23 and leaves 26.
 \paragraph{Composition repairs only the freedom it governs.}
 More than half of those 26 ($15/26$) are one system --- a glue joining KRAS and CypA ---
 and \textbf{all fifteen are missing the KRAS nucleotide from the input}, whose switch
-regions are precisely the glue interface. Restoring it repairs exactly that: switch~I falls
+regions are precisely the glue interface. The pattern is not anecdotal: across the
+benchmark, complexes whose deposition holds two or more bound heteroatomic species are
+$16/26$ among the unrescued and $3/23$ among the rescued. The pattern is not anecdotal: across the
+benchmark, complexes whose deposition holds two or more bound heteroatomic species are
+$16/26$ among the unrescued and $3/23$ among the rescued. Restoring it repairs exactly that: switch~I falls
 from $3.69$ to $0.84$\,\AA{} in all three seeds while the core, which should be
 indifferent, moves only $0.68 \to 0.61$\,\AA. The cofactor seats itself at the P-loop
 unprompted ($15/15$, median $0.3$\,\AA{} from the deposited position), so the supply
@@ -598,7 +634,7 @@ threshold from $6$ to $8$\,\AA{} changes nothing, and inter-chain clash counts a
 per-chain fold quality are both unchanged, so \emph{this is insufficient force, not damage
 from excessive force}. What works instead is the \textbf{number of pairs}
 ($3 \to 20$: PPI $2 \to 7$) and \textbf{sampler strengthening}, and the two are
-complementary.
+complementary, as Table~\ref{tab:contact-arms} shows.
 
 \begin{table}[t]\centering\small
 \fitcol{%
@@ -641,8 +677,9 @@ must actually satisfy is answered next.
 
 Whether the region law of \S\ref{sec:res-region} is a property of \emph{that one
 instrument} or of \emph{the conditioning interface itself} can only be settled on a second
-channel. Holding the best configuration above fixed, we perturb only the contact pairs,
-along three axes, over three seeds.
+channel. Holding the best configuration above fixed, we perturb only the contact pairs
+along three axes, over three seeds, and read the requirement off
+Table~\ref{tab:supplier-req}.
 
 \begin{table}[t]\centering\small
 \fitcol{%
@@ -720,8 +757,8 @@ against $0.518$. Chance is $0.5$.
 
 \textbf{The frozen model already discriminates, weakly}, and \textbf{conditioning does not
 move that}. \texttt{ligand\_iptm} alone reaches AUC $0.646$ with an interval excluding
-chance; the difference under conditioning is $+0.053$ with an interval spanning zero, and
-on size-matched pairs it moves the wrong way ($0.742\to0.621$). Two controls make the
+chance; the difference under conditioning is $+0.053$ with an interval $[-0.109, 0.217]$
+spanning zero, and on size-matched pairs it moves the wrong way ($0.742\to0.621$). Two controls make the
 first half admissible: \texttt{protein\_iptm} sits at chance, as it must when positives
 and negatives share the protein pair, and the effect is not a size artefact --- median
 heavy-atom count is $24$ on both sides, and among $66$ within-family pairs matched to
@@ -847,6 +884,7 @@ whole rather than its ranked head. \textbf{Do not expand a predicted patch witho
 spatial-coherence filter}; unfiltered expansion costs $-0.315$ DockQ. And report the
 \textbf{spatial spread} of a supplied constraint rather than its precision --- naming, in
 the same breath, the deposited entry a result depends on, since ours depends on one.
+\S\ref{app:repro} gives the inference settings and the two traps that cost us the most.
 
 
 \paragraph{Future work.}
@@ -905,6 +943,54 @@ deeper in the ranking. The radius matches the maximum error distance observed fo
 retrieval ($13.4$\,\AA).
 
 
+\section{Claims and the experiments behind them}
+\label{app:index}
+
+Each claim in the body corresponds to an experiment recorded separately in the order
+hypothesis, design, controls, pre-registered decision rule, result, limitation, and
+\emph{errors found in our own measurement}.
+
+\begin{table}[h]\centering\small
+\fitcol{%
+\begin{tabular}{llc}
+\toprule
+section & question & verdict\\
+\midrule
+\S\ref{sec:res-where} & representation or decoder & representation, 56/56\\
+\S\ref{sec:res-where} & a sampling problem? & no (spread 0.016)\\
+\S\ref{sec:res-where} & induced fit? & no (positive control holds)\\
+\S\ref{sec:res-where} & size dependence of the two channels & opposite directions\\
+\S\ref{sec:res-where} & adapter depth & 1/2/4 indistinguishable\\
+\S\ref{sec:res-where} & data scale and pair diversity & ceiling unmoved\\
+\S\ref{sec:res-where} & low-rank adaptation & worse, 3 of 3 seeds\\
+\S\ref{sec:res-where} & amplifying the conditioning path & collapses both ways\\
+\S\ref{sec:res-what} & confidence selection & ties on PPI, gains on MG\\
+\S\ref{sec:res-what} & ground-truth pocket oracle & 2/47 $\to$ 22/47\\
+\S\ref{sec:res-what} & self-conditioning on predicted pockets & null (39 $\to$ 39)\\
+\S\ref{sec:res-what} & weak side only vs strong side only & 20/20 against 3/49\\
+\S\ref{sec:res-what} & is the patch glue-dependent? & no (LOO 1.000)\\
+\S\ref{sec:res-what} & retrieval & 1 of 21 donors\\
+\S\ref{sec:res-what} & learned predictor & $6.1\times$ over floor\\
+\S\ref{sec:res-what} & leakage audit & worth $+0.23$ precision\\
+\S\ref{sec:res-region} & precision requirement & all 12 cells saturate\\
+\S\ref{sec:res-region} & zero correct residues & 17/20\\
+\S\ref{sec:res-region} & supplier structure test & residue ranking inverts\\
+\S\ref{sec:res-region} & locality filter & 5/20 $\to$ 20/20\\
+\S\ref{sec:res-contact} & satisfaction of the two channels & 0.91 against 0.00\\
+\S\ref{sec:res-contact} & \texttt{force} alone & inert, and no damage\\
+\S\ref{sec:res-contact} & relaxing $6\to8$\,\AA & inert\\
+\S\ref{sec:res-contact} & pocket $+$ contacts $+$ sampler & 1 $\to$ 12.3/22\\
+\S\ref{sec:res-contact} & constraint-free sampler control & 0.7/22 = baseline\\
+\S\ref{sec:res-orient} & pair count & saturates at ten\\
+\S\ref{sec:res-orient} & residue accuracy & 13 $\to$ 0.7\\
+\S\ref{sec:res-orient} & dispersion (spread vs clustered) & $+2.0$, three seeds\\
+\S\ref{sec:res-orient} & feeding back the model's own guess & 0.3/22\\
+\S\ref{sec:res-triage} & compound discrimination & AUC 0.646\\
+\S\ref{sec:res-triage} & does conditioning transfer to it & $+0.053$, interval spans 0\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \section{Evaluation metrics}
 \label{app:metrics}
 
@@ -942,8 +1028,9 @@ seed spread.
 \section{The supplier comparison in full}
 \label{app:suppliers}
 
-Three diffusion seeds ($7/8/17$) on the 22 complexes of the largest failure family, with
-the strata reported separately for the reason given in the caption.
+Table~\ref{tab:suppliers} gives three diffusion seeds ($7/8/17$) on the 22 complexes of
+the largest failure family, with the strata reported separately for the reason given in
+the caption.
 
 \begin{table*}[t]\centering\small
 \fitcol{%
@@ -957,13 +1044,15 @@ retrieval, top-3        & 20/20/19 & 13/12/9  & 0.730 & 0/2\\
 \textbf{retrieval, flat}& \textbf{20/20/20} & 16/15/15 & 0.769 & 0/2\\
 predictor, top-3        & 19/19/18 & 10/11/10 & 0.752 & 0/2\\
 predictor, top-9        & \ \,8/\ \,5/\ \,5 & 0/1/1 & 0.450 & 0/2\\
+predictor, top-15$^\ddagger$ & ---/---/\ \,2 & ---/---/0 & 0.371 & 0/2\\
 \textbf{predictor $+$ locality filter} & \textbf{20/20/20} & 14/13/13 & 0.765 & 0/2\\
 \midrule
 \textbf{ground-truth weak side (ceiling)} & \textbf{20/20}/--- & 13/14/--- & --- & not run\\
 \bottomrule
 \end{tabular}}
 \caption{Supplier comparison over diffusion seeds $7/8/17$. $^\dagger$DockQ medians are
-from seed 17. The 22 complexes are \textbf{not one population}: 20 have sequence identity
+from seed 17; $^\ddagger$top-15 was not included in the seed replication. The 22
+complexes are \textbf{not one population}: 20 have sequence identity
 $1.000$ to the training pool and 2 have $0.273$. \textbf{Every supplier fails completely
 on the novel two in every seed} (DockQ $0.007$), so we report the strata separately
 rather than as ``$20/22$''.}
@@ -1054,7 +1143,8 @@ one variance source, and the latter is cheaper.
 
 \paragraph{Applying the protocol to our own headline table.}
 We re-ran the supplier comparison of \S\ref{sec:res-region} over three seeds with the
-decision rules fixed before the new numbers existed (\S\ref{app:prereg}).
+decision rules fixed before the new numbers existed (\S\ref{app:prereg}); the verdicts are
+Table~\ref{tab:seedrep}.
 
 \begin{table}[t]\centering\small
 \fitcol{%
