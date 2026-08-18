@@ -412,8 +412,9 @@ that the constraint requires something other than what we had been optimising
 \subsection{The failure is in the representation, not the decoder}
 \label{sec:res-where}
 
-We stratified a pilot set of 208 predictions by the decoder's own fnat and applied the
-frozen probe to the cached $z$ of each.
+From a pilot diagnostic set of 238 rows --- MGBench-88 plus 150 stratified training rows
+--- we stratified the 208 scored predictions by the decoder's \emph{own} fnat and applied
+the frozen probe to the cached $z$ of each.
 
 \begin{table}[t]\centering\small
 \fitcol{%
