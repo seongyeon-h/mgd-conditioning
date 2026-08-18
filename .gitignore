@@ -29,6 +29,9 @@ paper/*.out
 paper/*.bbl
 paper/*.blg
 paper/*.pdf
+# 최종 원고는 예외로 추적한다 (레포만 보고도 읽을 수 있도록)
+!paper/interim_en.pdf
+!paper/interim_ko.pdf
 paper/*.synctex.gz
 
 .DS_Store

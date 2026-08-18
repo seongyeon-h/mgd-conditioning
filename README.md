@@ -44,10 +44,12 @@ in (15.8 → 10.8 Å) while the interface stays at 0/22; contacts alone build th
 
 ```
 paper/                     the manuscript (Korean and English), CVPR style
-  interim_ko.tex           본문 + 부록 (사전등록 규칙 · 정정 이력 · 주장/실험 대응표)
-  interim_en.tex
+  interim_en.pdf           compiled manuscript — start here
+  interim_ko.pdf           Korean version (body + one extra appendix, a claim/experiment map)
+  interim_en.tex           source
+  interim_ko.tex
   refs.bib
-  styles/                  cvpr.sty, ieee.bst, …
+  styles/                  cvpr.sty, ieee.bst, … (move to the project root in Overleaf)
 
 src/conditioning/          ★ the core — constraint construction and evaluation
   build_oracle_yaml.py         ground-truth pocket oracles (floor and ceiling)
