@@ -46,14 +46,15 @@ Team e-glue \,$\cdot$\, MODULABS \,$\cdot$\, AIGEN SCIENCE\\
 % =====================================================================
 \begin{abstract}
 Co-folding models fold individual proteins well and assemble molecular-glue ternary
-complexes badly, and the obvious remedy --- training on the failure mode --- is
-unavailable to most groups and, we find, ineffective: five learnable objectives on the
-pair representation and a low-rank adaptation inside the decoder all fail to clear the
-benchmark's minimum detectable effect, and a three-seed replication retracts our own best
-number as noise. We therefore ask what \textbf{conditioning the frozen model at its input}
-can do, and what each conditioning channel requires of whatever supplies it --- a question
-the literature leaves open, because site conditioning is always evaluated with
-ground-truth sites.
+complexes badly. We find the remedy is not training but \textbf{conditioning the frozen
+model at its input} --- and that what each channel needs from whatever supplies it is not
+what the field has been optimising. Training first, because it is the obvious move and it
+fails: five learnable objectives on the pair representation and a low-rank adaptation
+inside the decoder all fail to clear the benchmark's minimum detectable effect, and a
+three-seed replication retracts our own best number as noise. So we ask instead what the
+input channels can do, and what each requires of its supplier --- a question the
+literature leaves open, because site conditioning is always evaluated with ground-truth
+sites.
 
 The failure lies in the pair representation, not the decoder, and reduces to the
 glue-contact residues of \emph{one} chain: supplying only that side reproduces the
@@ -466,6 +467,19 @@ on the top-ranked residue, then accept further residues only while they lie with
 $12$\,\AA{} of that anchor, back-filling from deeper in the ranking. \textbf{No
 ground-truth labels enter the filter} --- it uses the predictor's own ranking and the fold
 geometry of the weak chain taken from the model's own unconstrained prediction.
+
+\begin{center}\small
+\fbox{\parbox{0.92\linewidth}{\ttfamily\footnotesize
+anchor = ranking[0]\\
+xyz~~~~= CB coords of the weak chain, read\\
+\hspace*{9mm}off the model's own unconstrained\\
+\hspace*{9mm}prediction \hfill {\rmfamily\emph{(no ground truth)}}\\
+keep~~~= [r for r in ranking\\
+\hspace*{9mm}if dist(xyz[r], xyz[anchor]) $\le$ 12]\\
+pocket = keep[:k]
+}}
+\end{center}
+
 App.~\ref{app:impl} gives sizes, the radius justification and the scan;
 App.~\ref{app:corrections} records that an earlier version took that geometry from the
 deposited structure instead.
