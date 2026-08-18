@@ -7,6 +7,25 @@ abstract: >-
   conditioning channel is characterised by what it requires of whatever supplies
   it. Location can be communicated as a region; orientation cannot.
 authors:
-  - name: "e-glue (MODULABS / AIGEN SCIENCE)"
+  - given-names: "Seongyun"
+    family-names: "Hwang"
+    email: "9813nuri@gmail.com"
+    affiliation: "Team e-glue, MODULABS / AIGEN SCIENCE"
+  - given-names: "Huiseon"
+    family-names: "Lee"
+    email: "sunnyhuiseonlee@gmail.com"
+    affiliation: "Team e-glue, MODULABS / AIGEN SCIENCE"
+  - given-names: "Dohyun"
+    family-names: "Kim"
+    email: "dhyun9404@gmail.com"
+    affiliation: "Team e-glue, MODULABS / AIGEN SCIENCE"
+  - given-names: "Sujeong"
+    family-names: "Choi"
+    email: "choisj.4106@gmail.com"
+    affiliation: "Team e-glue, MODULABS / AIGEN SCIENCE"
+  - given-names: "Sungryul"
+    family-names: "Bae"
+    email: "srbae7115@gmail.com"
+    affiliation: "Team e-glue, MODULABS / AIGEN SCIENCE"
 year: 2026
 license: MIT
