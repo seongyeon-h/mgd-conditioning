@@ -1,5 +1,6 @@
 % =====================================================================
-%  Workshop submission (English) — CVPR 2017 style · two-column · 8 pages
+%  Workshop submission (English) — CVPR 2017 style · two-column
+%  Final-copy mode (\cvprfinalcopy): no line rulers, no review banner.
 %
 %  Overleaf: Menu > Compiler = XeLaTeX (or pdfLaTeX; no Korean in this file)
 %  Requires cvpr.sty, cvpr_eso.sty, eso-pic.sty, ieee.bst in the same folder.
@@ -19,7 +20,9 @@
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
 \usepackage[pagebackref=true,breaklinks=true,colorlinks,bookmarks=false]{hyperref}
 
-\def\cvprPaperID{****}
+% 최종본 모드: 파란 줄 눈금자 · 모서리 학회 표식 · CONFIDENTIAL 배너를 모두 끈다.
+\cvprfinalcopy
+\def\cvprPaperID{e-glue}
 \def\httilde{\mbox{\tt\raisebox{-.5ex}{\symbol{126}}}}
 
 % Shrink a table to the column only when it would otherwise overflow.
@@ -32,13 +35,9 @@
 \title{Conditioning, Not Training:\\
        What the Input Interface of a Frozen Co-Folding Model Actually Requires}
 
-\author{Seongyeon Hwang\\
-AIGEN\\
+\author{Team e-glue\\
+MODULABS \,$\cdot$\, AIGEN SCIENCE\\
 {\tt\small 9813nuri@gmail.com}
-\and
-Co-authors\\
-Affiliation\\
-{\tt\small email}
 }
 
 \maketitle
@@ -118,7 +117,7 @@ glues the relative placement of the two proteins is itself the failure.
 
 \paragraph{Our position: conditioning rather than training.}
 Retraining a co-folding backbone is out of reach for most groups, and our own attempts
-(\S\ref{sec:res-where}) produce nulls the benchmark cannot resolve. The frozen model,
+(Sec.~\ref{sec:res-where}) produce nulls the benchmark cannot resolve. The frozen model,
 however, already exposes several \emph{conditioning channels} at its input, each of which
 changes the prediction without touching a weight. We take these as the object of study and
 ask, for each, \textbf{what it actually requires of whatever supplies it.}
@@ -132,9 +131,9 @@ channel & what it asserts & this work\\
 \midrule
 templates & structural prior & used; effective\\
 \textbf{pocket constraint} & binder near \emph{all} listed residues & \textbf{studied in depth}\\
-\textbf{contact constraint} & one token pair within a distance & \textbf{characterised} (\S\ref{sec:res-contact})\\
+\textbf{contact constraint} & one token pair within a distance & \textbf{characterised} (Sec.~\ref{sec:res-contact})\\
 \texttt{force} flag & constraint as a diffusion potential & characterised: inert alone\\
-input chemical composition & cofactors present in the input & characterised (\S\ref{sec:res-contact})\\
+input chemical composition & cofactors present in the input & characterised (Sec.~\ref{sec:res-contact})\\
 method conditioning & experimental modality & not used\\
 MSA composition & evolutionary context & used (pairing: null)\\
 repetition + selection & inference-time search & used; effective\\
@@ -199,7 +198,7 @@ representation $z$, and a diffusion decoder produces coordinates. We intervene a
 points only: \textbf{(A)} learned modules on the representation, \textbf{(B)} low-rank
 adaptation inside the decoder, \textbf{(C)} repetition and selection at inference, and
 \textbf{(D)} conditioning at the input, through the channels the backbone already
-exposes (\S\ref{sec:channels}). Only (D) turns out to matter, and most of this paper is
+exposes (Sec.~\ref{sec:channels}). Only (D) turns out to matter, and most of this paper is
 an account of what each of its channels requires of whatever supplies it.
 
 Two design choices carry the analysis. First, the backbone is frozen throughout, so
@@ -262,7 +261,7 @@ which is why it serves as a decoder-free proxy for structural outcome.
 \paragraph{Evaluation.}
 The benchmark is MGBench-88~\cite{liao2025mgbench}. Success criteria are
 \textbf{PPI} $=$ DockQ~\cite{dockq} $\ge 0.49$ for the interface and \textbf{MG} $=$
-ligand RMSD $< 2.0$\,\AA{} for glue placement; \S\ref{app:metrics} defines both and
+ligand RMSD $< 2.0$\,\AA{} for glue placement; App.~\ref{app:metrics} defines both and
 justifies the thresholds. Unless stated otherwise we score a single top-ranked sample;
 where two samples are used, one is selected by the backbone's own
 \texttt{protein\_iptm}.
@@ -273,7 +272,7 @@ runs hit $6$, $4$ and $2$ of $20$ complexes and \emph{not the same ones}; the so
 the diffusion seed, which this pipeline had never passed explicitly (batch composition is
 refuted --- byte-identical shards diverge). Every inference therefore passes an explicit
 seed, and every structure-level ratio is reported over at least three seeds with the seed
-spread (max $-$ min) stated alongside. \S\ref{app:seeds} gives the replication of the
+spread (max $-$ min) stated alongside. App.~\ref{app:seeds} gives the replication of the
 headline table under this protocol.
 
 \paragraph{Training data and leakage exclusion.}
@@ -294,7 +293,7 @@ homology filter.
 \paragraph{Pre-registration.}
 Where an experiment could have gone either way, its verdict conditions --- including the
 conditions under which a preceding claim would have to be retracted --- were written into
-the generating code before the numbers existed. \S\ref{app:prereg} lists them and states
+the generating code before the numbers existed. App.~\ref{app:prereg} lists them and states
 which fired; two fired against us.
 
 \paragraph{Compute.}
@@ -311,7 +310,7 @@ input. We manipulate three, and the difference between them is the subject of th
 A residue set plus a binder --- residues within $8$\,\AA{} of any ligand atom, asserted at
 $6$\,\AA. The assertion is \emph{conjunctive}: the ligand lies within that distance of
 \emph{every} listed residue, so a single distant member demands a geometrically
-unsatisfiable configuration, a property that becomes decisive in \S\ref{sec:res-region}.
+unsatisfiable configuration, a property that becomes decisive in Sec.~\ref{sec:res-region}.
 Note also what it cannot express --- being invariant to a rigid motion that carries the
 ligand along, it says nothing about how the two proteins are oriented.
 
@@ -328,7 +327,7 @@ non-forcing constraint outright, so a contact constraint left at the default rec
 force at all. A separate flag additionally enables particle resampling, which selects
 among samples by energy rather than pushing gradients; we call it \emph{sampler
 strengthening} and always report it alongside a constraint-free control.
-\S\ref{app:impl} gives the potential's form and schedules.
+App.~\ref{app:impl} gives the potential's form and schedules.
 
 \paragraph{Input chemical composition.}
 Which chemical entities are present at all. Benchmark inputs carry the glue and nothing
@@ -364,7 +363,7 @@ supplier directly.
 \label{sec:suppliers}
 
 Once the missing quantity is narrowed to one chain's contact residues
-(\S\ref{sec:res-what}), we obtain it three ways and compare them on that scale.
+(Sec.~\ref{sec:res-what}), we obtain it three ways and compare them on that scale.
 \textbf{(1) Retrieval} transfers the ligand-contacting residues of a pre-cutoff deposited
 structure matching the target's weak-side chain, used whole (\emph{flat}) or ranked and
 truncated at $k$. \textbf{(2) A learned predictor} reads only already-cached quantities
@@ -375,8 +374,8 @@ on the top-ranked residue, then accept further residues only while they lie with
 $12$\,\AA{} of that anchor, back-filling from deeper in the ranking. \textbf{No
 ground-truth labels enter the filter} --- it uses the predictor's own ranking and the fold
 geometry of the weak chain taken from the model's own unconstrained prediction.
-\S\ref{app:impl} gives sizes, the radius justification and the scan;
-\S\ref{app:corrections} records that an earlier version took that geometry from the
+App.~\ref{app:impl} gives sizes, the radius justification and the scan;
+App.~\ref{app:corrections} records that an earlier version took that geometry from the
 deposited structure instead.
 
 
@@ -384,15 +383,15 @@ deposited structure instead.
 \label{sec:results}
 
 The results form one chain. We localise the failure and show that learning cannot reach it
-(\S\ref{sec:res-where}), narrow what is missing and find where it can be obtained
-(\S\ref{sec:res-what}), and then discover that the constraint consuming it requires
-something other than what we had been optimising (\S\ref{sec:res-region}). That discovery
+(Sec.~\ref{sec:res-where}), narrow what is missing and find where it can be obtained
+(Sec.~\ref{sec:res-what}), and then discover that the constraint consuming it requires
+something other than what we had been optimising (Sec.~\ref{sec:res-region}). That discovery
 is what the rest of the paper tests. Turning to the failures a correct pocket cannot
-repair, a second channel closes most of them (\S\ref{sec:res-contact}) --- but the region
+repair, a second channel closes most of them (Sec.~\ref{sec:res-contact}) --- but the region
 law does \emph{not} carry over to it, and the two channels turn out to demand different
-things of a supplier (\S\ref{sec:res-orient}). Finally we measure where the method stops:
-it repairs structures and does not rank compounds (\S\ref{sec:res-triage}).
-\S\ref{app:index} maps each claim to the experiment behind it.
+things of a supplier (Sec.~\ref{sec:res-orient}). Finally we measure where the method stops:
+it repairs structures and does not rank compounds (Sec.~\ref{sec:res-triage}).
+App.~\ref{app:index} maps each claim to the experiment behind it.
 
 \subsection{The failure is in the representation, and learning cannot reach it}
 \label{sec:res-where}
@@ -433,7 +432,7 @@ rewarded.
 \paragraph{No learnable module on the representation closes the gap.}
 A gated residual adapter on $z$ under four supervision signals, and separately a low-rank
 adaptation inside the frozen decoder, are both negative; depth is not the bottleneck and
-the readout is already saturated (\S\ref{app:impl}). Replicating over three seeds the
+the readout is already saturated (App.~\ref{app:impl}). Replicating over three seeds the
 low-rank axis that had produced our best benchmark score, that axis is \textbf{worse than
 its control in 3 of 3 seeds on both dev metrics}, and we retract that number as noise.
 
@@ -461,10 +460,10 @@ qualifications: on PPI this \emph{ties} the best single run, the gain being that
 know in advance which run was good; and templates are enabled here while the published
 AlphaFold3 numbers do not have them, so the columns are reported separately. Note also
 that \texttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
-staying at $0.963$ on failures) --- worth holding against \S\ref{sec:res-triage}, where it
+staying at $0.963$ on failures) --- worth holding against Sec.~\ref{sec:res-triage}, where it
 turns out to be the only score that separates compounds. Note also
 that \texttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
-staying at $0.963$ on failures) --- worth holding against \S\ref{sec:res-triage}, where it
+staying at $0.963$ on failures) --- worth holding against Sec.~\ref{sec:res-triage}, where it
 turns out to be the only score that separates compounds. We also note
 that exttt{ligand\_iptm} is the \emph{worst} selector for this purpose (AUC $0.840$,
 remaining at $0.963$ on failures) --- a point worth holding against
@@ -520,7 +519,7 @@ The two sets have random floors of $0.127$ and $0.041$, a factor of three, so on
 over floor is comparable between them and never the absolute precision.
 And a first pass gave precision $1.000$ purely by leakage --- the one entry retrieval
 depends on was in the training pool as a different construct --- worth $+0.23$ under the
-strict rule (\S\ref{sec:setup}).
+strict rule (Sec.~\ref{sec:setup}).
 
 At this point every supplier had been built, tuned and judged against one number: how many
 of the listed residues are correct. The next section shows that number was never what the
@@ -568,11 +567,11 @@ rather than only in the structural outcome.
 
 \paragraph{The diagnosis yields a prescription.}
 Passing the predictor's output through the spatial-coherence filter of
-\S\ref{sec:suppliers} requires no ground-truth labels and no further training, and it
+Sec.~\ref{sec:suppliers} requires no ground-truth labels and no further training, and it
 restores a failing predictor ($5/20$) to \textbf{$20/20$ --- identical to the
 ground-truth oracle} --- while its residue-level precision is \emph{unchanged} at $0.333$.
 Accuracy was never the bottleneck; the ranking mixing neighbourhoods was. Two further
-readings of that comparison (\S\ref{app:suppliers}) matter here. The loss from the
+readings of that comparison (App.~\ref{app:suppliers}) matter here. The loss from the
 unfiltered top-9 is a median DockQ of $0.765 \rightarrow 0.450$, and because that crosses
 the $0.49$ threshold the \emph{count} falls $20/20 \rightarrow 5/20$; reporting only counts
 would overstate it as a collapse. And the 22 complexes are \textbf{not one population} ---
@@ -581,7 +580,7 @@ would overstate it as a collapse. And the 22 complexes are \textbf{not one popul
 separately rather than as ``$20/22$''. A filter cannot manufacture an absent signal. The
 version tabulated computed its distances from deposited coordinates; rebuilding it from the
 model's \emph{own unconstrained prediction} selects an identical residue set in
-\textbf{19 of 22} complexes (median Jaccard $1.000$), and \S\ref{app:corrections} records
+\textbf{19 of 22} complexes (median Jaccard $1.000$), and App.~\ref{app:corrections} records
 how that was found.
 
 
@@ -591,7 +590,7 @@ constraint communicates} generalises --- nine residues contacting nothing but ly
 $8$--$20$\,\AA{} from the true site score as well as the true contacts, while the same
 nine at $25$--$40$\,\AA{} are dead in every seed. \emph{That supplying it repairs the
 structure} does not: ground-truth pockets on both chains reach $5/50$ there against
-$22/47$ on the benchmark failures (\S\ref{app:scope}).
+$22/47$ on the benchmark failures (App.~\ref{app:scope}).
 
 
 \subsection{Enforcing the contact channel closes most of the residual failures}
@@ -675,7 +674,7 @@ must actually satisfy is answered next.
 \subsection{Location travels as a region; orientation does not}
 \label{sec:res-orient}
 
-Whether the region law of \S\ref{sec:res-region} is a property of \emph{that one
+Whether the region law of Sec.~\ref{sec:res-region} is a property of \emph{that one
 instrument} or of \emph{the conditioning interface itself} can only be settled on a second
 channel. Holding the best configuration above fixed, we perturb only the contact pairs
 along three axes, over three seeds, and read the requirement off
@@ -721,7 +720,7 @@ positional} claim --- the ligand is near here --- and position admits a regional
 approximation; a contact constraint is a \emph{pairwise directional} claim --- these two
 residues touch --- and changing which residues they are changes the orientation being
 asserted. \textbf{Location can be communicated as a region; orientation cannot.} We perturbed residue \emph{identity}, not the distance threshold, which was separately
-inert (\S\ref{sec:res-contact}); a supplier naming residues while constraining distance
+inert (Sec.~\ref{sec:res-contact}); a supplier naming residues while constraining distance
 loosely --- cross-linking mass spectrometry --- is therefore untouched by this result and
 is in fact shaped to fit this channel.
 
@@ -731,7 +730,7 @@ the twenty-pair result, so the full interface need not be disclosed) and
 seeds). Finally, \textbf{the source control pins where the gain comes from}: twenty pairs
 taken from the model's \emph{own} unconstrained prediction, selected by the same routine
 and fed back with enforcement and sampler strengthening enabled, yield $0.3/22$ --- below
-baseline. Paired with the constraint-free control of \S\ref{sec:res-contact}, this
+baseline. Paired with the constraint-free control of Sec.~\ref{sec:res-contact}, this
 establishes from two directions that the gain is neither the \emph{act} of constraining
 nor the sampler's physics, but \textbf{information entering from outside the model}.
 
@@ -745,7 +744,7 @@ The decisive design point is that conditioning must not depend on the compound, 
 negatives have no ground-truth structure. We derive it \textbf{once per protein pair} from
 a \emph{different} deposited structure of that pair and apply it identically to every
 compound, which matches real screening and directly tests the claim of
-\S\ref{sec:res-what} that the patch belongs to the pair rather than the glue. The set is
+Sec.~\ref{sec:res-what} that the patch belongs to the pair rather than the glue. The set is
 $16$ post-cutoff pairs: $30$ positives against $30$ cross-paired compounds, scored only by
 quantities needing no ground truth.
 
@@ -767,7 +766,7 @@ bridging and interface contact count, sit at chance in both arms, so \textbf{sel
 compounds by ``which one yields a better structure'' does not work.}
 
 \textbf{The two axes come apart.} Conditioning repairs structure
-(\S\ref{sec:res-contact}, $1\to12.3$) and leaves compound discrimination untouched;
+(Sec.~\ref{sec:res-contact}, $1\to12.3$) and leaves compound discrimination untouched;
 whatever ranking signal exists already lives in the ligand confidence, independent of
 conditioning. This is a pilot ($n=30$ against $30$, one seed) and the negatives are ``glues of another
 pair'' rather than inactives, no activity labels existing. The task is also \emph{easier}
@@ -791,7 +790,7 @@ top-$k$ precision because residue-level metrics are cheap, differentiable and st
 and they were simply not the invariant the downstream consumer required.
 
 \textbf{We bound the conclusion ourselves.} The same control on a second channel reverses
-it (\S\ref{sec:res-orient}). What a region suffices for is \emph{proximity} constraints,
+it (Sec.~\ref{sec:res-orient}). What a region suffices for is \emph{proximity} constraints,
 not the conditioning interface in general, and the rule that emerges is a division:
 \textbf{channels that assert location are served by region-level suppliers, whereas
 channels that assert orientation demand residue-level ones}. This is directly actionable
@@ -802,10 +801,10 @@ spectrometry) the latter.
 \paragraph{Implications for hit-triage pipelines.}
 Where these results touch practice the E3 and target are \emph{fixed} and only the compound
 varies. The information conditioning needs belongs to the \textbf{protein pair}, not the
-compound (\S\ref{sec:res-what}), so it is sourced once and reused across a library:
+compound (Sec.~\ref{sec:res-what}), so it is sourced once and reused across a library:
 \textbf{the cost of conditioning divides by the number of compounds}, and for
 \emph{obtaining structures} the route is economical at scale. \textbf{If the goal is to
-rank, our result is negative} (\S\ref{sec:res-triage}): the ranking signal lives in the
+rank, our result is negative} (Sec.~\ref{sec:res-triage}): the ranking signal lives in the
 ligand confidence, is independent of conditioning, and at $0.646$ is too weak to triage
 on, while the structural signals sit at chance. \textbf{Conditioning solves the structure
 problem, not the compound problem.}
@@ -816,7 +815,7 @@ problem, not the compound problem.}
 \item \textbf{One protein carries the supplier comparison.} Twenty of the 22 complexes are
       constructs of one scaffold and retrieval depends on a single deposited entry; on 50
       unseen complexes the same route reaches $5/50$ even with ground-truth pockets on both
-      chains (\S\ref{app:scope}). Read the supplier results as reaching the ceiling within
+      chains (App.~\ref{app:scope}). Read the supplier results as reaching the ceiling within
       a subclass of failures whose size in general we do not know. Nor can we yet say what
       defines that subclass: fold quality, size, channel state and the benchmark's own
       stratification all fail to separate it, and interface asymmetry --- the surviving
@@ -828,7 +827,7 @@ problem, not the compound problem.}
       a precondition rather than an option.
 \item \textbf{A resistant family, now narrowed but not solved.} Fifteen complexes resisted
       templates, MSA source, pairing, size \emph{and} the ground-truth pocket bridge;
-      \S\ref{sec:res-contact} recovers most through a different channel, leaving three. But
+      Sec.~\ref{sec:res-contact} recovers most through a different channel, leaving three. But
       recovery needed roughly ten ground-truth contact pairs at residue-level accuracy, so
       no \emph{practical} supplier for this stratum exists yet.
 \item \textbf{No functional endpoint, and confounded novelty.} We report structural metrics
@@ -844,7 +843,7 @@ hypothesis predicted} --- a swallowed exception read as a clean biological negat
 coordinates placing a control at the random floor, a floor-saturated metric read as
 agreement between samples, and a counter describing an operation the code was not
 performing. Conversely two pre-registered falsification conditions fired against us, one
-forcing the reinterpretation in \S\ref{sec:res-region}; \S\ref{app:corrections} lists all.
+forcing the reinterpretation in Sec.~\ref{sec:res-region}; App.~\ref{app:corrections} lists all.
 The rule we adopted is one line: \textbf{when a negative control returns the number your
 hypothesis predicts, verify that it failed for the reason you think.}
 
@@ -884,7 +883,7 @@ whole rather than its ranked head. \textbf{Do not expand a predicted patch witho
 spatial-coherence filter}; unfiltered expansion costs $-0.315$ DockQ. And report the
 \textbf{spatial spread} of a supplied constraint rather than its precision --- naming, in
 the same breath, the deposited entry a result depends on, since ours depends on one.
-\S\ref{app:repro} gives the inference settings and the two traps that cost us the most.
+App.~\ref{app:repro} gives the inference settings and the two traps that cost us the most.
 
 
 \paragraph{Future work.}
@@ -956,37 +955,37 @@ hypothesis, design, controls, pre-registered decision rule, result, limitation, 
 \toprule
 section & question & verdict\\
 \midrule
-\S\ref{sec:res-where} & representation or decoder & representation, 56/56\\
-\S\ref{sec:res-where} & a sampling problem? & no (spread 0.016)\\
-\S\ref{sec:res-where} & induced fit? & no (positive control holds)\\
-\S\ref{sec:res-where} & size dependence of the two channels & opposite directions\\
-\S\ref{sec:res-where} & adapter depth & 1/2/4 indistinguishable\\
-\S\ref{sec:res-where} & data scale and pair diversity & ceiling unmoved\\
-\S\ref{sec:res-where} & low-rank adaptation & worse, 3 of 3 seeds\\
-\S\ref{sec:res-where} & amplifying the conditioning path & collapses both ways\\
-\S\ref{sec:res-what} & confidence selection & ties on PPI, gains on MG\\
-\S\ref{sec:res-what} & ground-truth pocket oracle & 2/47 $\to$ 22/47\\
-\S\ref{sec:res-what} & self-conditioning on predicted pockets & null (39 $\to$ 39)\\
-\S\ref{sec:res-what} & weak side only vs strong side only & 20/20 against 3/49\\
-\S\ref{sec:res-what} & is the patch glue-dependent? & no (LOO 1.000)\\
-\S\ref{sec:res-what} & retrieval & 1 of 21 donors\\
-\S\ref{sec:res-what} & learned predictor & $6.1\times$ over floor\\
-\S\ref{sec:res-what} & leakage audit & worth $+0.23$ precision\\
-\S\ref{sec:res-region} & precision requirement & all 12 cells saturate\\
-\S\ref{sec:res-region} & zero correct residues & 17/20\\
-\S\ref{sec:res-region} & supplier structure test & residue ranking inverts\\
-\S\ref{sec:res-region} & locality filter & 5/20 $\to$ 20/20\\
-\S\ref{sec:res-contact} & satisfaction of the two channels & 0.91 against 0.00\\
-\S\ref{sec:res-contact} & \texttt{force} alone & inert, and no damage\\
-\S\ref{sec:res-contact} & relaxing $6\to8$\,\AA & inert\\
-\S\ref{sec:res-contact} & pocket $+$ contacts $+$ sampler & 1 $\to$ 12.3/22\\
-\S\ref{sec:res-contact} & constraint-free sampler control & 0.7/22 = baseline\\
-\S\ref{sec:res-orient} & pair count & saturates at ten\\
-\S\ref{sec:res-orient} & residue accuracy & 13 $\to$ 0.7\\
-\S\ref{sec:res-orient} & dispersion (spread vs clustered) & $+2.0$, three seeds\\
-\S\ref{sec:res-orient} & feeding back the model's own guess & 0.3/22\\
-\S\ref{sec:res-triage} & compound discrimination & AUC 0.646\\
-\S\ref{sec:res-triage} & does conditioning transfer to it & $+0.053$, interval spans 0\\
+Sec.~\ref{sec:res-where} & representation or decoder & representation, 56/56\\
+Sec.~\ref{sec:res-where} & a sampling problem? & no (spread 0.016)\\
+Sec.~\ref{sec:res-where} & induced fit? & no (positive control holds)\\
+Sec.~\ref{sec:res-where} & size dependence of the two channels & opposite directions\\
+Sec.~\ref{sec:res-where} & adapter depth & 1/2/4 indistinguishable\\
+Sec.~\ref{sec:res-where} & data scale and pair diversity & ceiling unmoved\\
+Sec.~\ref{sec:res-where} & low-rank adaptation & worse, 3 of 3 seeds\\
+Sec.~\ref{sec:res-where} & amplifying the conditioning path & collapses both ways\\
+Sec.~\ref{sec:res-what} & confidence selection & ties on PPI, gains on MG\\
+Sec.~\ref{sec:res-what} & ground-truth pocket oracle & 2/47 $\to$ 22/47\\
+Sec.~\ref{sec:res-what} & self-conditioning on predicted pockets & null (39 $\to$ 39)\\
+Sec.~\ref{sec:res-what} & weak side only vs strong side only & 20/20 against 3/49\\
+Sec.~\ref{sec:res-what} & is the patch glue-dependent? & no (LOO 1.000)\\
+Sec.~\ref{sec:res-what} & retrieval & 1 of 21 donors\\
+Sec.~\ref{sec:res-what} & learned predictor & $6.1\times$ over floor\\
+Sec.~\ref{sec:res-what} & leakage audit & worth $+0.23$ precision\\
+Sec.~\ref{sec:res-region} & precision requirement & all 12 cells saturate\\
+Sec.~\ref{sec:res-region} & zero correct residues & 17/20\\
+Sec.~\ref{sec:res-region} & supplier structure test & residue ranking inverts\\
+Sec.~\ref{sec:res-region} & locality filter & 5/20 $\to$ 20/20\\
+Sec.~\ref{sec:res-contact} & satisfaction of the two channels & 0.91 against 0.00\\
+Sec.~\ref{sec:res-contact} & \texttt{force} alone & inert, and no damage\\
+Sec.~\ref{sec:res-contact} & relaxing $6\to8$\,\AA & inert\\
+Sec.~\ref{sec:res-contact} & pocket $+$ contacts $+$ sampler & 1 $\to$ 12.3/22\\
+Sec.~\ref{sec:res-contact} & constraint-free sampler control & 0.7/22 = baseline\\
+Sec.~\ref{sec:res-orient} & pair count & saturates at ten\\
+Sec.~\ref{sec:res-orient} & residue accuracy & 13 $\to$ 0.7\\
+Sec.~\ref{sec:res-orient} & dispersion (spread vs clustered) & $+2.0$, three seeds\\
+Sec.~\ref{sec:res-orient} & feeding back the model's own guess & 0.3/22\\
+Sec.~\ref{sec:res-triage} & compound discrimination & AUC 0.646\\
+Sec.~\ref{sec:res-triage} & does conditioning transfer to it & $+0.053$, interval spans 0\\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -1099,7 +1098,7 @@ nothing but lie $8$--$20$\,\AA{} from the true site ($7.0$) is indistinguishable
 listing the true contacts of the weak side ($4.3$) or of both chains ($5$), while moving
 the same nine residues to a $25$--$40$\,\AA{} shell gives \textbf{$0/40$ in all three
 seeds}. Residue identity does not matter; the neighbourhood does. This is the same
-ordering reported in \S\ref{sec:res-region}, now on a disjoint and unseen set.
+ordering reported in Sec.~\ref{sec:res-region}, now on a disjoint and unseen set.
 
 \textbf{That supplying it repairs the structure does not generalise.} Ground-truth
 pockets on \emph{both} chains reach $5/50$, against $22/47$ on the benchmark failures and
@@ -1142,8 +1141,8 @@ of $3.57$\,\AA{} in ligand position. Run repetition and sample repetition theref
 one variance source, and the latter is cheaper.
 
 \paragraph{Applying the protocol to our own headline table.}
-We re-ran the supplier comparison of \S\ref{sec:res-region} over three seeds with the
-decision rules fixed before the new numbers existed (\S\ref{app:prereg}); the verdicts are
+We re-ran the supplier comparison of Sec.~\ref{sec:res-region} over three seeds with the
+decision rules fixed before the new numbers existed (App.~\ref{app:prereg}); the verdicts are
 Table~\ref{tab:seedrep}.
 
 \begin{table}[t]\centering\small
@@ -1193,20 +1192,20 @@ existed. The following fired.
       not present it as a win}. \textbf{Fired} ($0.333$).
 \item \textbf{Zero-correct control.} If that arm exceeds $5/20$, the preceding retraction
       is itself wrong and must be reported as such. \textbf{Fired} ($17/20$), forcing the
-      reinterpretation in \S\ref{sec:res-region}.
+      reinterpretation in Sec.~\ref{sec:res-region}.
 \item \textbf{Locality filter.} Pass condition $\ge 15/22$. Passed ($20/22$).
 \item \textbf{Seed replication (H1--H4).} Fixed before the new seeds ran. H3's pass
       condition was a mean margin $\ge +4$ and the observed mean is $+4.0$ --- a pass at
       the boundary. The interface-axis margin was pre-declared as noise regardless of
       outcome, and the new seeds returned $0, 0$.
-\item \textbf{Cofactor verdict} (\S\ref{sec:res-contact}). If composition alone reaches
+\item \textbf{Cofactor verdict} (Sec.~\ref{sec:res-contact}). If composition alone reaches
       $\ge 4/15$, the deficit is input chemistry; if it stays $<2$ while the pocket-bearing
       arm reaches $\ge 6$, composition is a precondition for the pocket constraint; if both
       are low, the stratum fails for another reason and we move to the contact channel.
       \textbf{The third branch fired} (both $0$). A separate gate ran first: if the added
       nucleotide does not seat at the P-loop, composition has not been repaired and the
       remaining seeds are not spent. Passed ($15/15$).
-\item \textbf{Contact-channel verdict} (\S\ref{sec:res-contact}). The primary readout was
+\item \textbf{Contact-channel verdict} (Sec.~\ref{sec:res-contact}). The primary readout was
       declared to be \emph{constraint satisfaction}, which needs no ground truth. Rising
       satisfaction with floor DockQ and evidence of clashes or fold damage would mean
       excessive force; rising satisfaction without damage would mean insufficient
@@ -1248,7 +1247,7 @@ selection, but ground-truth \emph{geometry} did. Because the quantity involved i
 intra-chain distance on a single chain --- a monomer-fold property independent of the
 assembly --- substituting the model's own predicted fold was expected to be harmless, and
 we verified rather than assumed it: the rebuilt filter selects an identical residue set in
-19 of 22 complexes (\S\ref{sec:res-region}).
+19 of 22 complexes (Sec.~\ref{sec:res-region}).
 
 \paragraph{Retracted propositions.}
 (i) ``The constraint has a precision cliff at $0.80$'' --- retracted; the sweep saturated.
@@ -1257,7 +1256,7 @@ $17/20$. (iii) ``Run-to-run variance comes from batch composition and padding'' 
 refuted by byte-identical shards diverging. (iv) ``A trained axis improves the benchmark''
 --- retracted after seed replication. (v) ``A retrieved patch should be ranked and
 truncated'' --- inverted at the structure level. (vi) ``The learned predictor is at chance
-on novel proteins'' --- rested on $n=6$; see \S\ref{sec:res-what}.
+on novel proteins'' --- rested on $n=6$; see Sec.~\ref{sec:res-what}.
 (vii) ``The residual failures fail at the level of individual folds'' --- retracted; the
 fold-quality tool paired deposited and predicted chains by chain \emph{identifier}, so
 multi-copy depositions were compared against the wrong protein. Re-paired by sequence, only
@@ -1271,7 +1270,7 @@ because those depositions carry several ligands. The oracle was correct.
 --- instrumented during a live run, the potential executes correctly; the cause is
 insufficient force. (x) ``The region law is a property of the conditioning interface in
 general'' --- it does not reproduce on a second channel, and is now stated only for
-proximity constraints (\S\ref{sec:res-orient}).
+proximity constraints (Sec.~\ref{sec:res-orient}).
 
 \section{Reproduction}
 \label{app:repro}

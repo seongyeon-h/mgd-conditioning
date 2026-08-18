@@ -180,4 +180,4 @@ See `CITATION.cff`. Released under the MIT License.
 
 ---
 
-**Team e-glue** · AI bootcamp final project, 2026.
+**Team e-glue** · MODULABS AI bootcamp final project with AIGEN SCIENCE, 2026.
