@@ -437,16 +437,24 @@ which is why it serves as a decoder-free proxy for structural outcome.
 The benchmark is MGBench-88~\cite{liao2025mgbench}. Success criteria are
 \textbf{PPI} $=$ DockQ~\cite{dockq} $\ge 0.49$ for the interface and \textbf{MG} $=$
 ligand RMSD $< 2.0$\,\AA{} for glue placement; App.~\ref{app:metrics} defines both and
-justifies the thresholds. Unless stated otherwise we score a single top-ranked sample;
-where two samples are used, one is selected by the backbone's own
-\texttt{protein\_iptm}.
+justifies the thresholds. The benchmark scorecard selects among samples by the backbone's
+own \texttt{protein\_iptm}. \textbf{The conditioning arms do not}: they draw two diffusion
+samples and the scorer keeps the better by DockQ, so their absolute counts carry a
+best-of-two optimism. Every arm and every control shares that rule, so the paired
+differences this paper argues from are unaffected; we flag it because the absolute counts
+are not directly comparable to a single-sample number
+(App.~\ref{app:corrections}).
 
-\paragraph{Inference-variance protocol.}
-Structure-level counts in this regime are not reproducible across runs; the source is the
-diffusion seed. Every inference therefore passes an explicit seed, and every
-structure-level ratio is reported over at least three seeds with the seed spread
-(max $-$ min) stated alongside. App.~\ref{app:seeds} gives the evidence and the replicated
-headline table.
+\paragraph{Uncertainty protocol.}
+Two sources of variance are kept apart. Structure-level counts in this regime are not
+reproducible across runs; the source is the diffusion seed, so every inference passes an
+explicit seed and every structure-level ratio is reported over at least three seeds with
+the seed spread (max $-$ min) alongside. Seed spread does not bound \emph{which complexes
+happen to be in a cohort}, so every comparison we draw a conclusion from also carries a
+\textbf{paired bootstrap}: the cohort is resampled $10{,}000$ times and the two arms'
+difference is taken within each replicate, reported with the complex and with the protein
+family as the resampling unit. We hold the conditioning arms to the standard we held our
+own training arms to. App.~\ref{app:seeds} gives both.
 
 \paragraph{Training data and leakage exclusion.}
 Training-based experiments use DeepTernary, MGTBind and post-cutoff RCSB depositions
@@ -823,7 +831,11 @@ $13/12/12$, a spread of $1$. No weight is updated.}
 Two points deserve emphasis. First, \textbf{the control is what makes the conclusion
 admissible}: enabling the same sampler strengthening with no constraint whatsoever gives
 $1/1/0$ across seeds, indistinguishable from the unconstrained baseline, so the gain is
-information carried by the channel and not a generic benefit of the sampler. Second,
+information carried by the channel and not a generic benefit of the sampler. The paired
+difference between the full arm and that control is $\mathbf{+11.7}$ complexes
+$[7.3, 15.7]$, with \emph{no} replicate of $10{,}000$ on the other side of zero, and the
+interval barely moves when families rather than complexes are resampled
+($[6.7, 16.1]$; the 22 span eight families). Second,
 \textbf{the two channels carry different degrees of freedom}. The pocket alone pulls the
 ligand from $15.8$ to $10.8$\,\AA{} while the interface stays at $0/22$; contacts alone
 build the interface ($5.7/22$) while the ligand stays at $14.6$\,\AA. Only together do both
@@ -846,8 +858,9 @@ along three axes, over three seeds, and read the requirement off
 Table~\ref{tab:supplier-req}; Figure~\ref{fig:region} (right) puts the accuracy axis on the
 same scale as the pocket channel. One bookkeeping note: the $20$-pair arm reads $13.0$ here
 against $12.3$ in Table~\ref{tab:contact-arms}, because the pairs are drawn by
-farthest-point sampling in this section and taken in deposited order there. The gap is the
-dispersion effect measured below, arriving before we set out to measure it.
+farthest-point sampling in this section and taken in deposited order there. The
+$0.7$-complex gap sits well inside the resampling interval of either arm, and we read
+nothing into it.
 
 \begin{table}[t]\centering\small
 \fitcol{%
@@ -860,7 +873,7 @@ axis & arm & PPI(/22) & DockQ\\
  & GT, $10$ pairs & $11.3$ & $0.497$\\
  & GT, $20$ pairs & $\mathbf{13.0}$ & $0.581$\\
 \midrule
-dispersion & same $6$ pairs, clustered & $6.0$ & $0.232$\\
+dispersion$^{\dagger}$ & same $6$ pairs, clustered & $6.0$ & $0.232$\\
 \midrule
 \multirow{3}{*}{accuracy}
  & displaced $5$--$10$\,\AA$^{\ast}$ & $5.0$ & $0.255$\\
@@ -875,7 +888,10 @@ seeds except where marked $^{\ast}$, which ran at seed 17 only; the $20$-pair ar
 $13/13/13$, a spread of $0$. The unconstrained baseline is
 $1$. Dispersed sets are chosen by farthest-point sampling, and the same routine selects
 the source arm's pairs, so the difference between them is the information source rather
-than the selection rule.}
+than the selection rule. The accuracy axis carries a paired bootstrap of
+$-12.3\,[-16.7, -8.0]$ against the $20$-pair arm, with no replicate of $10{,}000$ above
+zero. $^{\dagger}$Dispersed against clustered is $+2.0\,[-0.7, 5.0]$, which contains zero:
+this axis is reported, not established.}
 \label{tab:supplier-req}
 \end{table}
 
@@ -894,10 +910,18 @@ inert (Sec.~\ref{sec:res-contact}); a supplier naming residues while constrainin
 loosely --- cross-linking mass spectrometry --- is therefore untouched by this result and
 is in fact shaped to fit this channel.
 
-The other two axes relax the requirement: \textbf{count saturates at ten pairs} ($87\%$ of
-the twenty-pair result, so the full interface need not be disclosed) and
-\textbf{dispersion is real but small} ($+2.0$ at equal count, sign consistent across
-seeds). Finally, \textbf{the source control pins where the gain comes from}: twenty pairs
+The other two axes are \emph{bounded} rather than established, and saying which is which is
+part of the answer. \textbf{Count buys most of its value early and keeps buying}: three
+pairs to six is worth $+6.0$ complexes $[2.7, 9.3]$, six to ten $+3.3$ $[0.7, 6.0]$, and
+ten to twenty a further $+1.7$ $[0.0, 3.7]$. Ten pairs is $87\%$ of the twenty-pair result,
+so the full interface need not be disclosed --- but the increments shrink without vanishing
+and we therefore claim diminishing returns, not a saturation point.
+\textbf{Dispersion we cannot resolve at this $n$}: spreading six pairs rather than
+clustering them is worth $+2.0$ complexes and the paired interval $[-0.7, 5.0]$ contains
+zero, with $982$ of $10{,}000$ replicates below it. The sign holds in all three seeds, which
+is why the arm is reported at all, but seed agreement says nothing about which complexes
+were in the cohort, and we had previously read it as though it did
+(App.~\ref{app:corrections}). Finally, \textbf{the source control pins where the gain comes from}: twenty pairs
 taken from the model's \emph{own} unconstrained prediction, selected by the same routine
 and fed back with enforcement and sampler strengthening enabled, yield $0.3/22$ --- below
 baseline. Paired with the constraint-free control of Sec.~\ref{sec:res-contact}, this
@@ -1029,8 +1053,9 @@ paper: input composition repairs only the freedom it governs and rescues nothing
 enforced contact constraints combined with the pocket take that stratum from $1/22$ to
 $12.3/22$; and the region law that made the pocket channel cheap to supply does
 \emph{not} carry over. \textbf{Channels that assert location are served at region
-resolution; channels that assert orientation need residue resolution but only about ten
-pairs} --- and neither requirement is what a supplier would have guessed. The programme
+resolution; channels that assert orientation need residue resolution, and roughly ten pairs
+carry most of what twenty do} --- and neither requirement is what a supplier would have
+guessed. The programme
 also has a boundary we measured rather than assumed: conditioning repairs structures and
 does not rank compounds.
 
@@ -1049,7 +1074,7 @@ target --- not a residue set but which $\sim$$20$\,\AA{} neighbourhood the glue 
 and both the value function and the label-free filter for it already exist; bracketing the
 permissible region size, given that $20$\,\AA{} works and $40$ does not, sets its
 specification. A \textbf{practical supplier for the contact channel} is the harder and more
-valuable one: the price is about ten dispersed pairs at residue-level accuracy, nothing we
+valuable one: the price is on the order of ten pairs at residue-level accuracy, nothing we
 have meets it, and cross-linking mass spectrometry --- which names residues while leaving
 distance loose --- matches the requirement exactly. And \textbf{quantitative endpoints}
 remain out of reach until an evaluation set carries activity labels, which neither
@@ -1166,9 +1191,9 @@ Sec.~\ref{sec:res-contact} & \texttt{force} alone & inert, and no damage\\
 Sec.~\ref{sec:res-contact} & relaxing $6\to8$\,\AA & inert\\
 Sec.~\ref{sec:res-contact} & pocket $+$ contacts $+$ sampler & 1 $\to$ 12.3/22\\
 Sec.~\ref{sec:res-contact} & constraint-free sampler control & 0.7/22 = baseline\\
-Sec.~\ref{sec:res-orient} & pair count & saturates at ten\\
+Sec.~\ref{sec:res-orient} & pair count & diminishing, not saturating\\
 Sec.~\ref{sec:res-orient} & residue accuracy & 13 $\to$ 0.7\\
-Sec.~\ref{sec:res-orient} & dispersion (spread vs clustered) & $+2.0$, three seeds\\
+Sec.~\ref{sec:res-orient} & dispersion (spread vs clustered) & $+2.0\,[-0.7,5.0]$, unresolved\\
 Sec.~\ref{sec:res-orient} & feeding back the model's own guess & 0.3/22\\
 Sec.~\ref{sec:res-triage} & compound discrimination & AUC 0.646\\
 Sec.~\ref{sec:res-triage} & does conditioning transfer to it & $+0.053$, interval spans 0\\
@@ -1415,6 +1440,42 @@ reach $4$. \textbf{Structural metrics in this regime are stable in the success r
 unstable at the boundary, so single-seed comparisons are unreliable exactly where they
 matter.}
 
+
+\paragraph{Resampling protocol and what it resolves.}
+Every comparison the paper draws a conclusion from is accompanied by a paired bootstrap:
+the cohort is resampled with replacement $10{,}000$ times and the two arms' difference is
+taken \emph{within} each replicate, since the arms share complexes. We report two
+resampling units. The complex-level interval treats the 22 residual failures as
+independent; the family-level one resamples protein families, of which cohort \textbf{R}
+contains eight ($13/2/2/1/1/1/1/1$ members, maximum cross-family sequence identity
+$0.209$), and is the conservative bound.
+
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+paired difference & complex $95\%$ & family $95\%$\\
+\midrule
+all $-$ control & $+11.7\,[7.3, 15.7]$ & $+11.6\,[6.7, 16.1]$\\
+all $-$ unconstrained & $+11.3\,[7.0, 15.7]$ & $+11.2\,[6.2, 15.5]$\\
+$20$ contacts $-$ control & $+5.0\,[2.0, 8.3]$ & $+5.9\,[2.2, 13.9]$\\
+GT $6$ $-$ GT $3$ pairs & $+6.0\,[2.7, 9.3]$ & $+5.9\,[2.0, 9.5]$\\
+GT $10$ $-$ GT $6$ pairs & $+3.3\,[0.7, 6.0]$ & $+2.7\,[-2.4, 5.3]$\\
+GT $20$ $-$ GT $10$ pairs & $+1.7\,[0.0, 3.7]$ & $+2.1\,[0.3, 6.5]$\\
+dispersed $-$ clustered & $+2.0\,[-0.7, 5.0]$ & $+2.9\,[-0.2, 9.5]$\\
+displaced $10$--$20$ $-$ GT $20$ & $-12.3\,[-16.7, -8.0]$ & $-12.5\,[-18.7, -7.3]$\\
+own $20$ pairs $-$ control & $-0.3\,[-1.3, 0.7]$ & $-0.5\,[-2.2, 0.0]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Three readings matter. The headline is unaffected by the choice of unit and no
+replicate of $10{,}000$ falls on the other side of zero. The orientation collapse is the
+same. And two secondary claims do not survive: dispersion contains zero under both units,
+and the count's last increment is significant only at the complex level, so we state
+diminishing returns rather than saturation (App.~\ref{app:corrections}, item xi). Every
+arm's reconstructed mean reproduced the value published in Tables~\ref{tab:contact-arms}
+and~\ref{tab:supplier-req} exactly, which is also the check on the arm-to-row mapping.
+
 \section{Pre-registered decision rules}
 \label{app:prereg}
 
@@ -1547,13 +1608,25 @@ because those depositions carry several ligands. The oracle was correct.
 insufficient force. (x) ``The region law is a property of the conditioning interface in
 general'' --- it does not reproduce on a second channel, and is now stated only for
 proximity constraints (Sec.~\ref{sec:res-orient}).
+(xi) ``Dispersing the contact pairs helps, and the count saturates at ten'' --- both rested
+on the \emph{sign} being consistent across three diffusion seeds. Seed agreement bounds
+sampling noise and says nothing about which complexes the cohort contains. Under a paired
+bootstrap the dispersion effect is $+2.0\,[-0.7, 5.0]$ and cannot be claimed, and the
+count shows diminishing returns rather than saturation, twenty pairs still beating ten by
+$+1.7\,[0.0, 3.7]$. The headline arm is untouched: $+11.7\,[7.3, 15.7]$ over its control.
+(xii) ``The conditioning arms are scored on one sample chosen by
+\texttt{protein\_iptm}'' --- they are not. The scorer maximises DockQ over the two
+diffusion samples, so those counts are best-of-two. All arms and controls share the rule,
+which leaves every difference intact, but the absolute counts are optimistic against a
+single-sample number and we had described them otherwise.
 
 \section{Reproduction}
 \label{app:repro}
 
 Inference defaults: templates disabled, 200 sampling steps, 3 recycling iterations, 2
 diffusion samples, explicit seed. Success criteria: PPI $=$ DockQ $\ge 0.49$; MG $=$
-ligand RMSD $< 2.0$\,\AA; sample selection by \texttt{protein\_iptm}. Pocket constraints
+ligand RMSD $< 2.0$\,\AA; sample selection by \texttt{protein\_iptm} for the benchmark
+scorecard and best-of-two by DockQ for the conditioning arms. Pocket constraints
 use a maximum distance of $6$\,\AA{} with pocket residues defined at $8$\,\AA{} from any
 ligand atom. The leakage rule for training-based experiments is homolog
 (identity $\ge 0.50$) $\cup$ same benchmark PDB identifier, removing 227 of 4{,}392 rows.
