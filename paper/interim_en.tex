@@ -275,8 +275,8 @@ different cohorts of the same size} --- \textbf{F} and \textbf{R} of
 Figure~\ref{fig:lineage}, which also explains why some points on the left read $/20$ rather
 than $/22$; denominators are printed at each point. \emph{Left}, the pocket constraint: anything named within
 roughly $20$\,\AA{} works --- including a constraint containing \emph{no true residue at
-all} --- while beyond $40$\,\AA{} it goes inert. Whether that is
-geometric unsatisfiability or simple displacement is not settled here
+all} --- while beyond $40$\,\AA{} it goes inert. A designed cross
+attributes that to displacement rather than geometric unsatisfiability, on this family
 (Sec.~\ref{sec:res-region}). \emph{Right}, the contact
 constraint
 under the same perturbation: displacing each pair's residues by $10$--$20$\,\AA{}, harmless
@@ -707,20 +707,42 @@ precision was low but because the probe pointed at the \emph{wrong face}, a medi
 $40$\,\AA{} away --- and it means residue-level top-$k$ precision was the wrong objective
 for the entire supply programme.
 
-\paragraph{Which half of that axis carries the effect is not yet settled.}
-The distance of the furthest listed residue is not a primitive. Measured over the $736$
-(complex, arm) sets these experiments actually ran, it tracks the listed set's centroid
-offset plus its radius at $r = 0.971$, so \emph{by construction} it cannot separate ``the
-set is centred in the wrong place'' from ``the set is spread out''. The two are correlated
-but not collinear ($r = 0.444$), and what separation the existing arms afford points at
-offset rather than diameter: on the supported family, holding the centroid within
-$8$\,\AA{} of the site while the diameter grows from under $20$\,\AA{} to over $35$ costs
-$0.988 \rightarrow 0.957$, a difference of $+0.032$ with a complex-clustered interval of
-$[-0.022, 0.102]$. We state this as a \emph{limitation rather than a result}: the cleanest
-opposing contrast we could assemble from runs already performed turned out to rest on
-several chain copies of one deposition, so it is not independent evidence. Settling it
-needs a designed grid over the two axes, which we have not run, and until then the
-unsatisfiability account above is one reading of the axis and not the only one.
+\paragraph{Which half of that axis carries the effect.}
+The distance of the furthest listed residue is not a primitive. Over the $736$
+(complex, arm) sets these experiments ran it tracks the listed set's centroid offset plus
+its radius at $r = 0.971$, so \emph{by construction} it cannot separate ``the set is centred
+in the wrong place'' from ``the set is spread out''. We therefore built a cross that does.
+One row walks the centroid offset from $6$ to $28$\,\AA{} with the diameter pinned at
+$15$\,\AA; the other walks the diameter from $18$ to $38$\,\AA{} with the offset pinned at
+$6$\,\AA; every cell lists nine residues, contains \emph{zero} true contacts, and carries
+the same strong side. Decision rules were fixed before any cell was scored
+(App.~\ref{app:grid}).
+
+\textbf{Displacement decides; spread is nearly free.} On the family, moving the centroid
+from $6$ to $28$\,\AA{} at fixed diameter costs $0.967 \rightarrow 0.083$ --- a paired
+$\mathbf{-0.883}\,[-0.967, -0.767]$ with no replicate of $10{,}000$ on the other side of
+zero --- while widening the set from $18$ to $38$\,\AA{} at fixed offset costs only
+$1.000 \rightarrow 0.917$. The decisive comparison needs no model. Two cells,
+\texttt{o12} and \texttt{d28}, differ by a median $1.15$\,\AA{} on the paper's own axis but
+by $6$\,\AA{} in offset and $13$\,\AA{} in diameter; restricted to the complexes where that
+axis matches to within $2$\,\AA, the lower-offset cell wins by
+$\mathbf{+0.118}\,[0.039, 0.216]$. \textbf{A set sprawling across $38$\,\AA{} works if it is
+centred, and a tight set $28$\,\AA{} away does not.} Geometric unsatisfiability is
+therefore not what kills the constraint, and the axis we had been reading works because it
+contains the offset.
+
+\textbf{This does not yet carry to independent proteins, for a reason that is our design
+error rather than a finding.} The same cross on the $50$ unseen complexes leaves every cell
+between $0.053$ and $0.133$ and resolves nothing: the offset contrast is
+$+0.028\,[-0.050, 0.113]$ and the matched pair $-0.063\,[-0.162, 0.045]$. That cohort has no
+room to show an effect --- the \emph{ground-truth} weak-side pocket itself reaches only
+$4.3/50$ there --- so the whole measurable band is under nine points and our cells already
+sit inside it. The one test with enough power, a complex fixed-effect regression pooling all
+seven cells, does separate the axes in the same direction (offset $-0.36\,[-0.66, -0.07]$
+per standard deviation against diameter $-0.20\,[-0.48, 0.09]$), but two-cell contrasts
+cannot. We therefore report the mechanism \textbf{as observed on one scaffold family} ---
+twenty deposited entries carrying twenty different glues, so not a pseudo-replicate of one
+structure --- and not as a general property of the interface.
 
 \paragraph{How large is the target, and when is it large enough to matter?}
 The claim above is only as strong as the region is small, so we measured the region from
@@ -769,7 +791,9 @@ qualification belongs with it: the filter does not only tighten. Over the same 2
 complexes it cuts the listed set's diameter by a median $25.2$\,\AA{} and its centroid
 offset by $4.6$\,\AA, with offset falling in $19$ of them --- discarding distant residues
 drags the centre toward the anchor --- so its success cannot be credited to spatial
-coherence alone. Two
+coherence alone. The cross above says which half is operative: on this family the axis that
+moves outcome is where the set sits, not how far it spreads, so the filter works by
+\textbf{re-centring}. Two
 qualifications hold. \textbf{Every supplier fails on the two novel members of cohort
 \textbf{F} in every seed} (Figure~\ref{fig:lineage}), which is why these arms are reported
 on the 20 supported members --- a filter cannot manufacture an absent signal. And the
@@ -1084,10 +1108,10 @@ does not rank compounds.
 Three practical recommendations follow, none of them the ones we expected to write.
 Where a donor exists, \textbf{retrieve rather than predict}, and use the retrieved patch
 whole rather than its ranked head. \textbf{Do not expand a predicted patch without a
-spatial-coherence filter}; unfiltered expansion costs $-0.315$ DockQ. And report the \textbf{geometry} of a
-supplied constraint rather than its precision --- both how far its centre sits from the
-site you believe in and how far it spreads, since our own axis conflates the two --- naming,
-in the same breath, the deposited entry a result depends on, since ours depends on one.
+spatial-coherence filter}; unfiltered expansion costs $-0.315$ DockQ. And report \textbf{where the centre of a supplied constraint sits} rather than its
+precision: on the family where we could vary the two independently, that and not the set's
+spread is what the pocket channel reads --- naming, in the same breath, the deposited entry
+a result depends on, since ours depends on one.
 App.~\ref{app:repro} gives the inference settings and the two traps that cost us the most.
 
 
@@ -1096,9 +1120,10 @@ Three directions follow directly. A \textbf{region classifier} is the right lear
 target --- not a residue set but which $\sim$$20$\,\AA{} neighbourhood the glue touches ---
 and both the value function and the label-free filter for it already exist; bracketing the
 permissible region size, given that $20$\,\AA{} works and $40$ does not, sets its
-specification. The same grid answers a question this paper leaves open --- whether the
-constraint dies from displacement or from spread --- by crossing centroid offset with set
-diameter at fixed list length. A \textbf{practical supplier for the contact channel} is the harder and more
+specification. What the offset--diameter cross could not do is carry that answer off one
+scaffold, because the only independent cohort we have is bounded above by its own oracle at
+$4.3/50$; an evaluation set with both independent proteins and a workable dynamic range is
+the precondition, and it does not yet exist. A \textbf{practical supplier for the contact channel} is the harder and more
 valuable one: the price is on the order of ten pairs at residue-level accuracy, nothing we
 have meets it, and cross-linking mass spectrometry --- which names residues while leaving
 distance loose --- matches the requirement exactly. And \textbf{quantitative endpoints}
@@ -1209,6 +1234,8 @@ Sec.~\ref{sec:res-what} & leakage audit & worth $+0.23$ precision\\
 Sec.~\ref{sec:res-region} & precision requirement & all 12 cells saturate\\
 Sec.~\ref{sec:res-region} & zero correct residues & 17/20\
 Sec.~\ref{sec:res-region} & uniform random 9-set null & lands at $55$\,\AA\\
+Sec.~\ref{sec:res-region} & offset vs diameter, designed cross & offset; $-0.883$ vs $-0.083$\\
+Sec.~\ref{sec:res-region} & the same cross, independent proteins & no dynamic range\\
 Sec.~\ref{sec:res-region} & supplier structure test & residue ranking inverts\\
 Sec.~\ref{sec:res-region} & locality filter & 5/20 $\to$ 20/20\\
 Sec.~\ref{sec:res-contact} & satisfaction of the two channels & 0.91 against 0.00\\
@@ -1563,6 +1590,67 @@ partner still wins $49$ times, so the \texttt{ligand\_iptm} signal is not a mole
 artefact. \texttt{protein\_iptm} at chance is the internal control --- positives and
 negatives share the protein pair, so a protein-only score has nothing to separate.
 
+\section{The offset--diameter cross}
+\label{app:grid}
+
+Seven cells, three diffusion seeds, two cohorts. Every cell lists nine weak-side residues,
+contains \emph{zero} true contacts, uses the same frozen-head strong side and the same
+$6$\,\AA{} maximum distance; only the geometry of the listed set varies. An eighth cell at
+diameter $8$\,\AA{} was dropped before any inference: nine non-contacting residues cannot be
+packed tighter than a median $10.6$\,\AA, so it collapsed onto \texttt{o06}. Achieved
+geometry, not the target, is what the analysis uses.
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{achieved} & \multicolumn{2}{c}{PPI, $95\%$} & \\
+cell & offset & diameter & family & unseen 50 & \\
+\midrule
+\texttt{o06} & $6.0$ & $15.1$ & $0.967\,[0.90, 1.00]$ & $0.113\,[0.05, 0.19]$ &\\
+\texttt{o12} & $12.0$ & $15.1$ & $0.867\,[0.77, 0.95]$ & $0.133\,[0.05, 0.23]$ &\\
+\texttt{o20} & $20.0$ & $15.0$ & $0.167\,[0.03, 0.32]$ & $0.053\,[0.02, 0.09]$ &\\
+\texttt{o28} & $28.1$ & $15.1$ & $\mathbf{0.083}\,[0.00, 0.18]$ & $0.085\,[0.02, 0.17]$ &\\
+\midrule
+\texttt{d18} & $6.0$ & $18.0$ & $1.000\,[1.00, 1.00]$ & $0.133\,[0.06, 0.22]$ &\\
+\texttt{d28} & $6.0$ & $28.0$ & $0.967\,[0.92, 1.00]$ & $0.093\,[0.03, 0.17]$ &\\
+\texttt{d38} & $6.0$ & $38.2$ & $\mathbf{0.917}\,[0.83, 0.98]$ & $0.100\,[0.05, 0.16]$ &\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The family is the 20 complexes of Figure~\ref{fig:lineage}'s cohort \textbf{F}
+supported stratum --- twenty deposited entries, twenty different glues --- and the unseen 50
+are 37 depositions of independent proteins. Pre-registered verdicts, complex-clustered
+bootstrap over $10{,}000$ replicates:
+
+\begin{center}\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+ & test & family & unseen 50\\
+\midrule
+H-A & offset, \texttt{o06} $-$ \texttt{o28} & $\mathbf{+0.883}\,[0.77, 0.97]$ & $+0.028\,[-0.05, 0.11]$\\
+H-B & diameter, \texttt{d18} $-$ \texttt{d38} & $+0.083\,[0.02, 0.17]$ & $+0.033\,[-0.03, 0.11]$\\
+H-C & matched, \texttt{d28} $-$ \texttt{o12} & $\mathbf{+0.118}\,[0.04, 0.22]$ & $-0.063\,[-0.16, 0.05]$\\
+H-D & offset $\beta$ per s.d. & $-2.62\,[-3.12, -2.12]$ & $-0.36\,[-0.66, -0.07]$\\
+H-D & diameter $\beta$ per s.d. & $-0.34\,[-0.71, 0.02]$ & $-0.20\,[-0.48, 0.09]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent On the family H-A passes, H-C passes, and H-B is refuted in the sense registered
+--- the diameter difference is inside the $0.10$ band but its interval excludes zero, so
+spread is not exactly free, merely an order of magnitude cheaper than displacement per
+\aa ngstr\"om ($-0.041$ against $-0.322$). On the unseen 50 every cell-level test fails to
+resolve, and App.~\ref{app:corrections} item (xiv) records why: the cohort's ground-truth
+oracle reaches $4.3/50$, so no arm could have shown an effect. H-D, which pools all seven
+cells and has more power, meets its registered condition there --- offset excluding zero
+while diameter contains it --- and points the same way.
+
+H-C is the test that needs no model. \texttt{o12} and \texttt{d28} were built to differ by
+$6$\,\AA{} in offset and $13$\,\AA{} in diameter while agreeing on the paper's own axis; on
+the family they agree to a median $1.15$\,\AA{} and $17$ of $20$ complexes match within
+$2$\,\AA. A single axis predicts a tie. It is not a tie.
+
 \section{Corrections and silent failures}
 \label{app:corrections}
 
@@ -1640,16 +1728,23 @@ bootstrap the dispersion effect is $+2.0\,[-0.7, 5.0]$ and cannot be claimed, an
 count shows diminishing returns rather than saturation, twenty pairs still beating ten by
 $+1.7\,[0.0, 3.7]$. The headline arm is untouched: $+11.7\,[7.3, 15.7]$ over its control.
 (xii) ``A distant listed residue kills the constraint by making it geometrically
-unsatisfiable'' --- not retracted, but no longer the only reading. The axis we ordered
-outcomes by is approximately the set's centroid offset plus its radius, so it cannot
-distinguish that account from simple displacement, and the contrast we assembled to
-separate them proved to rest on chain copies of a single deposition
-(Sec.~\ref{sec:res-region}).
+unsatisfiable'' --- \textbf{retracted on the family where we could test it}. A designed
+cross holding one geometric axis while walking the other finds that a set spread across
+$38$\,\AA{} still scores $0.917$ when centred, while a tight set displaced $28$\,\AA{}
+scores $0.083$. The constraint dies from displacement. The account is not refuted for
+other systems, only unsupported there (Sec.~\ref{sec:res-region}).
 (xiii) ``The conditioning arms are scored on one sample chosen by
 \texttt{protein\_iptm}'' --- they are not. The scorer maximises DockQ over the two
 diffusion samples, so those counts are best-of-two. All arms and controls share the rule,
 which leaves every difference intact, but the absolute counts are optimistic against a
 single-sample number and we had described them otherwise.
+(xiv) \textbf{A design error of ours, recorded because it cost the generalisation.} We chose
+the unseen $50$ as the primary cohort for the offset--diameter cross because its proteins
+are independent, without first checking that its dynamic range could show an effect. It
+cannot: the ground-truth oracle reaches $4.3/50$ there, so every arm we could build already
+sat inside a nine-point band, and the cross was decisive only on the cohort we had
+designated secondary. The lesson is one this paper keeps relearning --- check the ceiling
+before choosing the cohort, not after.
 
 \section{Reproduction}
 \label{app:repro}
