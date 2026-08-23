@@ -44,8 +44,7 @@ in (15.8 → 10.8 Å) while the interface stays at 0/22; contacts alone build th
 
 ```
 paper/                     the manuscript, CVPR style
-  interim_en.pdf           compiled manuscript — start here
-  interim_en.tex           source
+  interim_en.tex           source — compile with XeLaTeX or pdfLaTeX
   refs.bib
   styles/                  cvpr.sty, ieee.bst, … (move to the project root in Overleaf)
 
