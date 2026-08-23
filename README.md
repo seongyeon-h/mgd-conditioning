@@ -43,11 +43,9 @@ in (15.8 → 10.8 Å) while the interface stays at 0/22; contacts alone build th
 ## Repository layout
 
 ```
-paper/                     the manuscript (Korean and English), CVPR style
+paper/                     the manuscript, CVPR style
   interim_en.pdf           compiled manuscript — start here
-  interim_ko.pdf           Korean version (body + one extra appendix, a claim/experiment map)
   interim_en.tex           source
-  interim_ko.tex
   refs.bib
   styles/                  cvpr.sty, ieee.bst, … (move to the project root in Overleaf)
 
