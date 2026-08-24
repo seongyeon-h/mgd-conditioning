@@ -38,6 +38,9 @@ from random_null import build_chains, load_atoms  # noqa: E402
 
 CIF = Path(r"C:/Users/Hwang/Desktop/황성연/aigen/data/MG-PDB & MGBench/cif_files/MGD")
 
+# 선택 절단값 == 주장 max_distance. 이 둘이 갈라지면 제약이 자기 참조로 불가능해진다.
+CUT = 6.0
+
 BAD = ["7EG1", "8JYC", "8JYE", "8TBF", "8TBG", "8TBH", "8TBI", "8TBK", "8TBM",
        "8TBN", "9BGH", "9BHO", "9BHP", "9BHQ", "9BI1", "9BI2"]
 
@@ -45,10 +48,16 @@ PROT = re.compile(r"-\s*protein:\s*\n\s*id:\s*(\S+)\s*\n\s*sequence:\s*(\S+)")
 LIG = re.compile(r"-\s*ligand:\s*\n\s*id:\s*(\S+)")
 
 
-def true_pocket(pdb, cut=8.0):
+def true_pocket(pdb, cut=6.0):
     """등재에서 글루가 실제로 가교하는 두 사슬과, 각 사슬의 접촉 잔기.
 
-    사본 선택이 이 함수의 전부다. 정본 규칙: **두 단백질을 가장 강하게 가교하는 비폴리머**를
+    🔴 cut 은 YAML 에 적는 max_distance 와 **반드시 같아야 한다.** 포켓 제약은 논리곱이라
+    결합자가 나열된 모든 잔기로부터 max_distance 이내여야 한다. 8 A 에서 고르고 6 A 로
+    주장하면 6~8 A 껍질의 잔기는 **등재 구조에서조차 충족 불가능한 요구**가 되고,
+    실제로 그렇게 만든 첫 판은 주장의 47% 가 불가능해서 DockQ 가 0.037 로 붕괴했다.
+    아래 verify_satisfiable() 이 이 조건을 강제한다.
+
+    사본 선택이 이 함수의 나머지 전부다. 정본 규칙: **두 단백질을 가장 강하게 가교하는 비폴리머**를
     글루로 잡고, 그 글루에 8 A 이내인 잔기가 가장 많은 두 사슬을 고른다.
     """
     dep = deposited_ligand(pdb)
@@ -72,6 +81,24 @@ def true_pocket(pdb, cut=8.0):
         return None
     scored.sort(key=lambda t: -t[0])
     return comp, scored[0], scored[1]
+
+
+def verify_satisfiable(pdb, sel, cut):
+    """나열할 잔기가 등재에서 전부 cut 이내인가. 아니면 쓰지 않는다.
+
+    이 함수가 없어서 첫 판이 무효가 됐다. 제약을 만드는 쪽이 스스로 검사한다.
+    """
+    comp, names, lxyz = deposited_ligand(pdb)
+    chains = build_chains(load_atoms(CIF / (pdb + ".cif")), min_res=5)
+    bad = 0
+    for cid, hits in sel:
+        ch = chains[cid]
+        keys = sorted(ch.keys(), key=lambda s: int(s))
+        for idx in hits:
+            A = np.asarray(ch[keys[idx - 1]]["atoms"], float)
+            if np.sqrt(((A[:, None, :] - lxyz[None, :, :]) ** 2).sum(-1)).min() > cut + 1e-6:
+                bad += 1
+    return bad
 
 
 def map_to_yaml(dep_seq, dep_idx, yprot):
@@ -106,10 +133,15 @@ def main():
         src = a.base / ("MGBENCH_%s.yaml" % pdb)
         if not src.exists():
             stats.append(dict(pdb=pdb, skip="기저 없음")); continue
-        got = true_pocket(pdb)
+        got = true_pocket(pdb, cut=CUT)
         if got is None:
             stats.append(dict(pdb=pdb, skip="가교 리간드 없음")); continue
         comp, (n1, c1, s1, h1), (n2, c2, s2, h2) = got
+        nbad = verify_satisfiable(pdb, [(c1, h1), (c2, h2)], CUT)
+        if nbad:
+            stats.append(dict(pdb=pdb, skip="🔴 등재에서 %d개가 %.1f A 초과 — 쓰지 않는다"
+                              % (nbad, CUT)))
+            continue
         txt = src.read_text(encoding="utf-8")
         yprot = PROT.findall(txt)
         mlig = LIG.search(txt)

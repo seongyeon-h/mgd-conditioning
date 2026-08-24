@@ -3,7 +3,7 @@
 import io, json, re, sys
 import numpy as np
 
-BAD = ["7EG1","8JYC","8JYE","8TBF","8TBG","8TBH","8TBI","8TBK","8TBM","8TBN",
+BAD = ["8JYC","8JYE","8TBF","8TBG","8TBH","8TBI","8TBK","8TBM","8TBN",
        "9BGH","9BHO","9BHP","9BHQ","9BI1","9BI2"]
 pdb = lambda c: re.sub(r'^(MGBENCH|NEWPDB|MGD)_', '', c).split('_')[0].upper()
 
