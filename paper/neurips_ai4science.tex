@@ -190,13 +190,70 @@ the same contacts, displaced $10$--$20$\,\AA & \textbf{R} & $0.7$ & $0.064$\\
 \bottomrule
 \end{tabular}}
 \caption{\textbf{The whole paper in one table.} Nothing here is new; each block is expanded
-later. \textbf{F} and \textbf{R} are \emph{disjoint} cohorts of 22 complexes each --- the
-family a ground-truth pocket rescues, and the failures it does not --- so a number from one
-is never a baseline for the other. \textbf{F} rows are counts on its 20 supported members;
-\textbf{R} rows are means over seeds 17/7/8. Both cohorts have a floor of essentially zero
-by construction.}
+later. \textbf{F} and \textbf{R} are \emph{disjoint} cohorts of 22 complexes each
+(Figure~\ref{fig:lineage}), so a number from one is never a baseline for the other.
+\textbf{F} rows are counts on its 20 supported members; \textbf{R} rows are means over seeds
+17/7/8.}
 \label{tab:headline}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\fitcol{%
+\begin{minipage}[t]{5.3cm}
+\vspace{0pt}\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  bx/.style={draw,rounded corners=1.2pt,align=center,inner sep=2.6pt,
+             minimum height=4.4mm,fill=black!3},
+  hl/.style={bx,fill=blue!8,draw=blue!55},
+  ar/.style={-{Latex[length=1.2mm]},gray!70},
+  gu/.style={densely dashed,-{Latex[length=1.2mm]},gray!70},
+]
+\node[bx] (b) at (0,0) {MGBench-88\\{\tiny 88 rows $\cdot$ 40 systems}};
+\node[bx] (f) at (0,-1.15) {49 frozen failures\\{\tiny 47 PPI- $\cdot$ 45 MG-scoreable}};
+\node[bx] (rc) at (-1.85,-2.45) {23 rescued};
+\node[bx] (ur) at (1.85,-2.45) {26 not rescued};
+\node[hl] (F) at (-1.85,-3.75) {\textbf{F} $\cdot$ 22\\{\tiny family}};
+\node[hl] (R) at (1.85,-3.75) {\textbf{R} $\cdot$ 22\\{\tiny residual}};
+\draw[ar] (b) -- (f);
+\draw[ar] (f) -- (rc);
+\draw[ar] (f) -- (ur);
+\draw[gu] (rc) -- (F);
+\draw[gu] (ur) -- (R);
+\node[font=\tiny,gray,align=center] at (0,-4.75)
+  {solid: stated in this paper\\dashed: reconstructed by audit};
+\end{tikzpicture}
+\end{minipage}\hspace{3mm}%
+\begin{minipage}[t]{8.7cm}
+\vspace{0pt}
+\scriptsize
+\begin{tabular}{@{}llp{3.5cm}l@{}}
+\toprule
+tag & $n$ & defined by & used in\\
+\midrule
+--- & 88 & the benchmark as published & throughout\\
+--- & 49 & of the 88, those the frozen model fails & Sec.~\ref{sec:res-what}\\
+--- & 47 / 45 & of the 49, those scoreable on PPI / on MG & Sec.~\ref{sec:res-what}\\
+--- & 23 & of the 49, those a ground-truth pocket on \emph{both} chains rescues & Sec.~\ref{sec:res-what}\\
+--- & 26 & of the 49, those it does \emph{not} rescue & Sec.~\ref{sec:res-contact}\\
+\textbf{F} & \textbf{22} & one scaffold pair carrying 20 glues, plus 2 novel constructs at identity $0.273$ & Sec.~\ref{sec:res-what}, Sec.~\ref{sec:res-region}\\
+\textbf{R} & \textbf{22} & of the 26, those the contact arms were built and scored on$^{\dagger}$ & Sec.~\ref{sec:res-contact}\\
+--- & 50 & unseen post-cutoff complexes, no overlap with the above & Sec.~\ref{sec:res-region}\\
+--- & 4{,}392 & training rows, of which 227 fail the leakage rule & App.~\ref{app:impl}\\
+--- & $30+30$ & true partners against cross-paired decoys & Sec.~\ref{sec:res-triage}\\
+\bottomrule
+\end{tabular}
+\end{minipage}}
+\caption{\textbf{Where every denominator comes from.} \textbf{F} and \textbf{R} are
+\emph{different sets of the same size}: \textbf{F} is defined by the pocket oracle succeeding
+on it ($20/20$), \textbf{R} by the same oracle failing ($0/22$). A reader comparing
+``$20/22$'' against ``$12.3/22$'' is comparing two cohorts, not two methods. A stratum
+reported as $/20$ is \textbf{F} restricted to its 20 supported members.
+$^{\dagger}$The rule that took 26 to 22 is not recorded in our notes
+(App.~\ref{app:corrections}).}
+\label{fig:lineage}
+\end{figure}
 
 % =====================================================================
 \section{Method}
@@ -272,14 +329,10 @@ pocket = keep[:k]
 \end{center}
 
 \paragraph{Cohorts.}
-Two disjoint cohorts of 22 complexes each carry the results and must not be confused.
-\textbf{F} is the largest failure family, which a ground-truth pocket rescues; twenty of its
-members share one scaffold at sequence identity $1.000$ and two are novel, and every
-supplier fails on the novel two in every seed, so arms on \textbf{F} are reported on its
-$20$ supported members. \textbf{R} is the complementary stratum: the failures a ground-truth
-pocket on both chains does \emph{not} rescue. \textbf{R} spans eight sequence-identity
-families (maximum cross-family identity $0.209$) and is listed by PDB identifier in
-App.~\ref{app:repro}.
+Two disjoint cohorts of 22 complexes each carry the results and must not be confused;
+Figure~\ref{fig:lineage} derives both. \textbf{R} spans eight sequence-identity families
+(maximum cross-family identity $0.209$), which is the unit the family-level bootstrap
+resamples, and is listed by PDB identifier in App.~\ref{app:repro}.
 
 % =====================================================================
 \section{Results}
@@ -402,14 +455,13 @@ because it contains the offset.
 
 \textbf{This does not yet carry to independent proteins, for a reason that is our design
 error rather than a finding.} The same cross on $50$ unseen complexes leaves every cell
-between $0.053$ and $0.133$ and resolves nothing. That cohort has no room to show an effect
---- the \emph{ground-truth} weak-side pocket itself reaches only $4.3/50$ there --- so the
-whole measurable band is under nine points and our cells already sit inside it. A complex
-fixed-effect regression pooling all seven cells, which has more power, does separate the axes
-in the same direction (offset $-0.36\,[-0.66, -0.07]$ per standard deviation against diameter
-$-0.20\,[-0.48, 0.09]$), but two-cell contrasts cannot. We report the mechanism \textbf{as
-observed on one scaffold family} --- twenty deposited entries carrying twenty different
-glues, so not a pseudo-replicate of one structure --- and not as a general property.
+between $0.053$ and $0.133$ and resolves nothing --- that cohort has no room to show an
+effect, since the \emph{ground-truth} weak-side pocket itself reaches only $4.3/50$ there.
+A complex fixed-effect regression pooling all seven cells, which has more power, does
+separate the axes in the same direction (offset $-0.36\,[-0.66, -0.07]$ per standard
+deviation against diameter $-0.20\,[-0.48, 0.09]$), but two-cell contrasts cannot. We report
+the mechanism \textbf{as observed on one scaffold family} --- twenty deposited entries
+carrying twenty different glues, so not a pseudo-replicate of one structure.
 
 \paragraph{Visible in the representation, not only in the outcome.}
 Recomputing the trunk with the constraint applied and reading the frozen probe on the
@@ -432,7 +484,7 @@ rebuilding it from the model's \emph{own unconstrained prediction} selects an id
 residue set in $19$ of $22$ complexes.
 
 \paragraph{How far this generalises.}
-On the 50 unseen post-cutoff complexes two easily conflated claims separate. \emph{What the
+On the same 50 unseen complexes two easily conflated claims separate. \emph{What the
 constraint communicates} generalises --- nine residues contacting nothing but lying
 $8$--$20$\,\AA{} from the true site score as well as the true contacts, while the same nine
 at $25$--$40$\,\AA{} are dead in every seed. \emph{That supplying it repairs the structure}
