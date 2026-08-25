@@ -496,7 +496,9 @@ benchmark failures.
 \label{sec:res-contact}
 
 From here we address cohort \textbf{R}: the complexes a ground-truth pocket on both chains
-does not rescue. Satisfaction, read without ground truth, splits the two channels
+does not rescue.\footnote{Fifteen were rebuilt after a copy-selection error, without change
+to the result; see App.~\ref{app:corrections}.} Satisfaction, read
+without ground truth, splits the two channels
 immediately. The pocket channel is \emph{obeyed and degenerate} --- satisfaction $0.91$,
 the same as on the rescued group --- while the contact channel is simply \emph{ignored}: a
 $6$\,\AA{} order comes back at $18.4$\,\AA. That is an implementation fact, not a modelling
@@ -839,6 +841,23 @@ multi-copy depositions were compared against the wrong protein and manufactured 
 script selected, on one chain, the pocket of a \emph{cofactor} rather than of the glue. A
 saturating metric faked sample agreement. And an instrumentation gap read a contact channel
 as never reaching the sampler when the true cause was insufficient force.
+
+A fifth belongs to the same family and was found after the rest, so we state it in full
+because it touches a cohort definition rather than a number. The pocket builder chose, in
+multi-copy deposits, a copy the glue does not bridge: for fifteen of cohort \textbf{R}'s
+twenty-two the weak-side pocket held two or three residues instead of a contact shell, so
+the property defining that cohort --- not rescued by a ground-truth pocket on both chains ---
+was never actually tested on them. Two independent audits, one from the build record and one
+recomputed from deposited coordinates alone, name the same fifteen. We rebuilt them from the
+copy the glue bridges (weak side ten to thirteen residues, every listed contact verified
+reachable at the asserted distance before the file was written) and re-ran the arm. The
+pocket is honoured --- $72\%$ of asserted contacts land inside the ordered $6$\,\AA{}, median
+$4.3$\,\AA{} --- and the outcome does not move: PPI $0/15$ at DockQ $0.041$, against $0.046$
+for the original pocket and $0.033$ unconstrained. The conclusion survives; what changed is
+that it now rests on evidence rather than on construction. The rule this one taught us is
+narrower than the others and worth separating: \textbf{a constraint's selection cutoff and
+its asserted distance must be the same number}, since choosing residues within $8$\,\AA{} and
+demanding $6$\,\AA{} made $47\%$ of our own assertions unsatisfiable against the deposit.
 
 Retracted propositions, in the order they fell: a precision cliff at $0.80$ (the sweep
 saturated); ``about three correct residues are required'' (zero correct scored $17/20$);
