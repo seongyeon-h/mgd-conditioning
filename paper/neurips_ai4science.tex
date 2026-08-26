@@ -779,7 +779,8 @@ $-0.34\,[-0.71, 0.02]$; unseen $-0.36\,[-0.66, -0.07]$ and $-0.20\,[-0.48, 0.09]
 
 H-B is refuted in the sense registered --- the diameter difference is inside the $0.10$ band
 but its interval excludes zero, so spread is not exactly free, merely an order of magnitude
-cheaper than displacement per \aa ngstr\"om ($-0.041$ against $-0.322$). H-C is the test that
+cheaper than displacement per \aa ngstr\"om ($-0.004$ against $-0.040$, read off the cells
+above). H-C is the test that
 needs no model: the two cells were \emph{built} to agree on the paper's own axis, and a
 single-axis account predicts a tie. It is not a tie.
 
@@ -840,22 +841,17 @@ script selected, on one chain, the pocket of a \emph{cofactor} rather than of th
 saturating metric faked sample agreement. And an instrumentation gap read a contact channel
 as never reaching the sampler when the true cause was insufficient force.
 
-A fifth belongs to the same family and was found after the rest, so we state it in full
-because it touches a cohort definition rather than a number. The pocket builder chose, in
-multi-copy deposits, a copy the glue does not bridge: for fifteen of cohort \textbf{R}'s
-twenty-two the weak-side pocket held two or three residues instead of a contact shell, so
-the property defining that cohort --- not rescued by a ground-truth pocket on both chains ---
-was never actually tested on them. Two independent audits, one from the build record and one
-recomputed from deposited coordinates alone, name the same fifteen. We rebuilt them from the
-copy the glue bridges (weak side ten to thirteen residues, every listed contact verified
-reachable at the asserted distance before the file was written) and re-ran the arm. The
-pocket is honoured --- $72\%$ of asserted contacts land inside the ordered $6$\,\AA{}, median
-$4.3$\,\AA{} --- and the outcome does not move: PPI $0/15$ at DockQ $0.041$, against $0.046$
-for the original pocket and $0.033$ unconstrained. The conclusion survives; what changed is
-that it now rests on evidence rather than on construction. The rule this one taught us is
-narrower than the others and worth separating: \textbf{a constraint's selection cutoff and
-its asserted distance must be the same number}, since choosing residues within $8$\,\AA{} and
-demanding $6$\,\AA{} made $47\%$ of our own assertions unsatisfiable against the deposit.
+A fifth, found later, touches a cohort definition rather than a number. The pocket builder
+chose, in multi-copy deposits, a copy the glue does not bridge, leaving fifteen of cohort
+\textbf{R}'s twenty-two with a weak side of two or three residues, so the property defining
+that cohort was never tested on them; rebuilt from the bridging copy and re-run, the pocket
+is honoured at $72\%$ and the outcome does not move (PPI $0/15$ at DockQ $0.041$ against
+$0.046$), so the conclusion now rests on evidence rather than on construction. The first
+rebuild had to be discarded first: its residue-selection rule was more permissive than the
+one it was reproducing and returned sets roughly twice the intended size, of which $47\%$
+lay beyond the asserted distance in the deposited structure itself. \textbf{A rebuilt
+constraint has to be checked against the deposit before it is run}, which the builder now
+does.
 
 Retracted propositions, in the order they fell: a precision cliff at $0.80$ (the sweep
 saturated); ``about three correct residues are required'' (zero correct scored $17/20$);
